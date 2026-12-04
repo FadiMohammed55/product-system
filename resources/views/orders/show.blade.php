@@ -82,8 +82,8 @@
                                     <div class="cart-product">
                                         @if ($item->product)
                                             @if ($item->product->image)
-                                                <img src="{{ asset($item->product->image) }}" alt="{{ $item->product->name }}"
-                                                    class="cart-product-image">
+                                                <img src="{{ str_starts_with($item->product->image, 'uploads/') ? asset($item->product->image) : \Illuminate\Support\Facades\Storage::disk('public')->url($item->product->image) }}"
+                                                    alt="{{ $item->product_name }}" class="cart-product-image">
                                             @else
                                                 <div class="cart-product-placeholder" aria-hidden="true">
                                                     📦
@@ -91,7 +91,7 @@
                                             @endif
                                             <div class="cart-product-info">
                                                 <strong class="order-item-name">
-                                                    {{ $item->product->name }}
+                                                    {{ $item->product_name }}
                                                 </strong>
                                                 <span>
                                                     Product #{{ $item->product->id }}

@@ -101,14 +101,14 @@
                                                         ? asset($imagePath)
                                                         : \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath);
                                                 @endphp
-                                                <img src="{{ $imageUrl }}" alt="{{ $item->product->name }}" class="product-image">
+                                                <img src="{{ $imageUrl }}" alt="{{ $item->product_name }}" class="product-image">
                                             @else
                                                 <div class="product-placeholder" aria-hidden="true">
                                                     📦
                                                 </div>
                                             @endif
                                             <div class="product-info">
-                                                <strong>{{ $item->product->name }}</strong>
+                                                <strong>{{ $item->product_name }}</strong>
                                                 <span>Product #{{ $item->product->id }}</span>
                                             </div>
                                         @else

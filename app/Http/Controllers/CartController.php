@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
+use PhpParser\Node\Stmt\TryCatch;
 
 class CartController extends Controller
 {
@@ -49,36 +50,46 @@ class CartController extends Controller
 
         $convertedPrices = [];
         $total = 0;
+        $hasUnsupportedCurrency = false;
 
-        try {
+        foreach ($products as $product) {
+            if (!isset($cart[$product->id])) {
+                continue;
+            }
 
-            foreach ($products as $product) {
+            $quantity = $cart[$product->id];
 
-                if (!isset($cart[$product->id])) {
-                    continue;
-                }
-
-                $quantity = $cart[$product->id];
-
+            try {
                 $convertedPrice = $currencyService->convertToBase(
                     (float) $product->price,
                     $product->currency
                 );
+            } catch (InvalidArgumentException $exception) {
+                unset($cart[$product->id]);
 
-                $convertedPrices[$product->id] = $convertedPrice;
+                $hasUnsupportedCurrency = true;
 
-                $total += $convertedPrice * $quantity;
+                continue;
             }
 
-        } catch (InvalidArgumentException $exception) {
+            $convertedPrices[$product->id] = $convertedPrice;
 
-            return redirect()
-                ->route('cart.index')
-                ->with(
-                    'error',
-                    'One or more products have an unsupported currency'
-                );
+            $total += $convertedPrice * $quantity;
         }
+
+        if ($hasUnsupportedCurrency) {
+            $request->session()->put('cart', $cart);
+
+            $request->session()->flash(
+                'error',
+                'Some products were removed because they have an unsupported currency.'
+            );
+        }
+
+        $products = $products->filter(function ($product) use ($cart, $convertedPrices) {
+            return isset($cart[$product->id])
+                && isset($convertedPrices[$product->id]);
+        });
 
         $baseCurrency = $currencyService->baseCurrency();
 
@@ -98,8 +109,16 @@ class CartController extends Controller
         /**
          * Validate Product Currency
          */
-
-        $currencyService->rate($product->currency);
+        try {
+            $currencyService->rate($product->currency);
+        } catch (InvalidArgumentException $exception) {
+            return redirect()
+                ->route('products.index')
+                ->with(
+                    'error',
+                    'This product cannot be added because it has an unsupported currency.'
+                );
+        }
 
         /**
          * Check Product Stock

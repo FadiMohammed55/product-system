@@ -118,6 +118,10 @@
 
         </div>
 
+        <div class="admin-pagination">
+            {{ $orders->links() }}
+        </div>
+
     @endif
 
 @endsection

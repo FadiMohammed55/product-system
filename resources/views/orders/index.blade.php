@@ -108,6 +108,10 @@
 
         </div>
 
+        <div class="customer-pagination">
+            {{ $orders->links() }}
+        </div>
+
     @endif
 
 @endsection

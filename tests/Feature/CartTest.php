@@ -248,12 +248,16 @@ class CartTest extends TestCase
             ])
             ->get('/cart');
 
-        $response->assertRedirect('/cart');
+        $response->assertOk();
 
         $response->assertSessionHas(
             'error',
-            'One or more products have an unsupported currency'
+            'Some products were removed because they have an unsupported currency.'
         );
+
+        $response->assertSessionHas('cart', []);
+
+        $response->assertSee('Your Cart is Empty');
     }
 
     public function test_cart_calculates_total_for_mixed_currencies(): void
@@ -345,5 +349,29 @@ class CartTest extends TestCase
         $response->assertSessionHas('cart', [
             $product->id => 2,
         ]);
+    }
+
+    public function test_customer_cannot_add_product_with_unsupported_currency(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'currency' => 'GBP',
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->post("/cart/{$product->id}");
+
+        $response->assertRedirect('/products');
+
+        $response->assertSessionHas(
+            'error',
+            'This product cannot be added because it has an unsupported currency.'
+        );
+
+        $response->assertSessionMissing('cart');
     }
 }

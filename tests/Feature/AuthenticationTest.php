@@ -79,4 +79,64 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
     }
+
+    public function test_login_is_rate_limited_after_five_attempts(): void
+    {
+        User::factory()->create([
+            'email' => 'customer@test.com',
+            'password' => 'password123',
+            'role' => 'customer',
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->from('/login')->post('/login', [
+                'email' => 'customer@test.com',
+                'password' => 'wrong-password',
+            ])->assertRedirect('/login');
+        }
+
+        $response = $this->post('/login', [
+            'email' => 'customer@test.com',
+            'password' => 'password123',
+        ]);
+
+        $response->assertStatus(429); // Too Many Requests
+
+        $this->assertGuest();
+    }
+
+    public function test_login_is_rate_limited_by_ip_across_different_emails(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            $this->from('/login')->post('/login', [
+                'email' => "customer{$i}@test.com",
+                'password' => 'wrong-password',
+            ])->assertRedirect('/login');
+        }
+
+        $response = $this->from('/login')->post('/login', [
+            'email' => 'another@test.com',
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertStatus(429);
+    }
+
+    public function test_customer_can_login_with_uppercase_email(): void
+    {
+        $customer = User::factory()->create([
+            'email' => 'customer@test.com',
+            'password' => 'password123',
+            'role' => 'customer',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'CUSTOMER@TEST.COM',
+            'password' => 'password123',
+        ]);
+
+        $response->assertRedirectToRoute('products.index');
+
+        $this->assertAuthenticatedAs($customer);
+    }
 }

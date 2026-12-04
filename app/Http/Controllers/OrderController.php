@@ -12,7 +12,7 @@ class OrderController extends Controller
             ->orders()
             ->with('user')
             ->latest()
-            ->get();
+            ->paginate(10);
 
         return view('orders.index', compact('orders'));
     }

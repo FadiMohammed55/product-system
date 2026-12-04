@@ -12,7 +12,7 @@ class AdminOrderController extends Controller
     {
         $orders = Order::with('user')
             ->latest()
-            ->get();
+            ->paginate(10);
 
         return view('admin.orders.index', compact('orders'));
     }
