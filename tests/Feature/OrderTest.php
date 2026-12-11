@@ -228,4 +228,195 @@ class OrderTest extends TestCase
 
         Storage::disk('public')->assertExists($imagePath);
     }
+
+    public function test_admin_cancelling_order_restores_product_stock(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 10,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'pending',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 3,
+            'price' => $product->price,
+            'currency' => $product->currency,
+            'converted_price' => $product->price,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'cancelled',
+            ]);
+
+        $response->assertRedirect();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 13,
+        ]);
+    }
+
+    public function test_cancelling_order_twice_does_not_restore_stock_twice(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 10,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'pending',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 3,
+            'price' => $product->price,
+            'currency' => $product->currency,
+            'converted_price' => $product->price,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'cancelled',
+            ]);
+
+        $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'cancelled',
+            ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 13,
+        ]);
+    }
+
+    public function test_admin_cannot_reopen_cancelled_order(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 13,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'cancelled',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 3,
+            'price' => $product->price,
+            'currency' => $product->currency,
+            'converted_price' => $product->price,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'processing',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'status',
+        ]);
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 13,
+        ]);
+    }
+
+    public function test_admin_cannot_cancel_completed_order(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 10,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'completed',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 3,
+            'price' => $product->price,
+            'currency' => $product->currency,
+            'converted_price' => $product->price,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'cancelled',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'status',
+        ]);
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'completed',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 10,
+        ]);
+    }
+
+    public function test_admin_cannot_change_completed_order_status(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'completed',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch("/admin/orders/{$order->id}/status", [
+                'status' => 'processing',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'status',
+        ]);
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'completed',
+        ]);
+    }
 }
