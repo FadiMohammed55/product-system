@@ -211,6 +211,12 @@
                     </option>
                 </select>
 
+                @error('status')
+                    <span class="form-error" role="alert">
+                        {{ $message }}
+                    </span>
+                @enderror
+
             </div>
 
             <button type="submit" class="btn btn-primary">

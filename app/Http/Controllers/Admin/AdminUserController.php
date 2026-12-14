@@ -51,6 +51,14 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge([
+                'email' => strtolower(trim($email)),
+            ]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => [

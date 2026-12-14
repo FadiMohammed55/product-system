@@ -20,6 +20,14 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge([
+                'email' => strtolower(trim($email)),
+            ]);
+        }
+
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -74,6 +82,6 @@ class AuthController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/login');
+        return redirect()->route('login');
     }
 }

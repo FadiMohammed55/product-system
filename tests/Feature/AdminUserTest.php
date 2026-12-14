@@ -122,6 +122,32 @@ class AdminUserTest extends TestCase
         ]);
     }
 
+    public function test_admin_normalizes_email_when_updating_user(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'old@example.com',
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => $user->name,
+                'email' => '  NewCustomer@Test.com  ',
+                'role' => 'customer',
+            ]);
+
+        $response->assertRedirect("/admin/users/{$user->id}");
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => 'newcustomer@test.com',
+        ]);
+    }
+
     public function test_admin_cannot_remove_own_admin_role(): void
     {
         $admin = User::factory()->create([

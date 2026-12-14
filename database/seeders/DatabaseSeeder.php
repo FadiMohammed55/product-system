@@ -133,6 +133,10 @@ class DatabaseSeeder extends Seeder
             'converted_price' => $airpods->price,
         ]);
 
+        // Deduct stock for the seeded order
+        $iphone->decrement('stock', 1);
+        $airpods->decrement('stock', 2);
+
         // ========================================
         // Calculate Order Total
         // ========================================

@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
@@ -47,9 +48,12 @@ return new class extends Migration {
 
     public function down(): void
     {
-        Schema::table('order_items', function (Blueprint $table) {
-            $table->dropForeign(['product_id']);
-        });
+        // Prevent rollback if historical order items have no linked product.
+        if (DB::table('order_items')->whereNull('product_id')->exists()) {
+            throw new RuntimeException(
+                'Cannot rollback this migration because some order items have no linked product. Rolling back would require deleting or changing historical order data.'
+            );
+        }
 
         Schema::table('order_items', function (Blueprint $table) {
             $table->unsignedBigInteger('product_id')
@@ -68,10 +72,12 @@ return new class extends Migration {
                 'currency',
                 'converted_price',
             ]);
+
         });
 
         Schema::table('orders', function (Blueprint $table) {
             $table->dropColumn('currency');
         });
+
     }
 };

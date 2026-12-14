@@ -236,7 +236,7 @@ class OrderTest extends TestCase
         ]);
 
         $product = Product::factory()->create([
-            'stock' => 10,
+            'stock' => 7,
         ]);
 
         $order = Order::factory()->create([
@@ -266,7 +266,7 @@ class OrderTest extends TestCase
 
         $this->assertDatabaseHas('products', [
             'id' => $product->id,
-            'stock' => 13,
+            'stock' => 10,
         ]);
     }
 
@@ -277,7 +277,7 @@ class OrderTest extends TestCase
         ]);
 
         $product = Product::factory()->create([
-            'stock' => 10,
+            'stock' => 7,
         ]);
 
         $order = Order::factory()->create([
@@ -305,7 +305,7 @@ class OrderTest extends TestCase
 
         $this->assertDatabaseHas('products', [
             'id' => $product->id,
-            'stock' => 13,
+            'stock' => 10,
         ]);
     }
 
