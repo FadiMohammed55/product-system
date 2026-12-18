@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\CheckoutException;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\CurrencyService;
@@ -11,41 +12,25 @@ use InvalidArgumentException;
 
 class CheckoutController extends Controller
 {
-    public function store(
-        Request $request,
-        CurrencyService $currencyService
-    ) {
+    public function store(Request $request, CurrencyService $currencyService)
+    {
         $cart = $request->session()->get('cart', []);
 
+        // Prevent checkout when the cart is empty.
         if (empty($cart)) {
             return redirect()
                 ->route('cart.index')
                 ->with('error', 'Your cart is empty');
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Create Order
-        |--------------------------------------------------------------------------
-        */
         try {
-
             $order = DB::transaction(function () use ($request, $cart, $currencyService) {
-
-
+                // Retrieve and lock products to prevent concurrent stock changes.
                 $products = Product::whereIn('id', array_keys($cart))
                     ->lockForUpdate()
                     ->get();
 
-                /*
-                |--------------------------------------------------------------------------
-                | Check for products that no longer exist
-                |--------------------------------------------------------------------------
-                */
-                $cartProductIds = array_map(
-                    'intval',
-                    array_keys($cart)
-                );
+                $cartProductIds = array_map('intval', array_keys($cart));
 
                 $foundProductIds = $products
                     ->pluck('id')
@@ -57,46 +42,41 @@ class CheckoutController extends Controller
                     $foundProductIds
                 );
 
+                // A product in the cart no longer exists.
                 if (!empty($missingProductIds)) {
-                    throw new \RuntimeException(
+                    throw new CheckoutException(
                         'Some products in your cart are no longer available.'
                     );
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Validate currencies
-                |--------------------------------------------------------------------------
-                */
-                foreach ($products as $product) {
-                    $currencyService->rate($product->currency);
+                // Validate all product currencies before calculating totals.
+                try {
+                    foreach ($products as $product) {
+                        $currencyService->rate($product->currency);
+                    }
+                } catch (InvalidArgumentException $exception) {
+                    throw new CheckoutException(
+                        'One or more products have an unsupported currency.',
+                        0,
+                        $exception
+                    );
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Check Stock
-                |--------------------------------------------------------------------------
-                */
+                // Check stock availability for every product.
                 foreach ($products as $product) {
-
                     $quantity = $cart[$product->id];
 
                     if ($quantity > $product->stock) {
-                        throw new \RuntimeException(
+                        throw new CheckoutException(
                             "Insufficient stock for product: {$product->name}"
                         );
                     }
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Calculate Total
-                |--------------------------------------------------------------------------
-                */
+                // Calculate the order total in the base currency.
                 $total = 0;
 
                 foreach ($products as $product) {
-
                     $quantity = $cart[$product->id];
 
                     $convertedPrice = $currencyService->convertToBase(
@@ -107,11 +87,7 @@ class CheckoutController extends Controller
                     $total += $convertedPrice * $quantity;
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Create Order
-                |--------------------------------------------------------------------------
-                */
+                // Create the order.
                 $order = Order::create([
                     'user_id' => $request->user()->id,
                     'total' => round($total, 2),
@@ -119,13 +95,8 @@ class CheckoutController extends Controller
                     'status' => 'pending',
                 ]);
 
-                /*
-                |--------------------------------------------------------------------------
-                | Create Order Items + Decrease Stock
-                |--------------------------------------------------------------------------
-                */
+                // Save item snapshots and decrease product stock.
                 foreach ($products as $product) {
-
                     $quantity = $cart[$product->id];
 
                     $convertedPrice = $currencyService->convertToBase(
@@ -139,7 +110,7 @@ class CheckoutController extends Controller
                         'quantity' => $quantity,
                         'price' => $product->price,
                         'currency' => $product->currency,
-                        'converted_price' => $convertedPrice
+                        'converted_price' => $convertedPrice,
                     ]);
 
                     $product->decrement('stock', $quantity);
@@ -147,37 +118,18 @@ class CheckoutController extends Controller
 
                 return $order;
             });
-
-        } catch (InvalidArgumentException $exception) {
-
+        } catch (CheckoutException $exception) {
+            // Display expected checkout errors without hiding unexpected failures.
             return redirect()
                 ->route('cart.index')
-                ->with(
-                    'error',
-                    'One or more products have an unsupported currency.'
-                );
-
-        } catch (\RuntimeException $exception) {
-
-            return redirect()
-                ->route('cart.index')
-                ->with(
-                    'error',
-                    $exception->getMessage()
-                );
-
+                ->with('error', $exception->getMessage());
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Clear Cart
-        |--------------------------------------------------------------------------
-        */
+        // Clear the cart only after the transaction succeeds.
         $request->session()->forget('cart');
 
         return redirect()
             ->route('orders.show', $order)
             ->with('success', 'Order placed successfully');
-
     }
 }

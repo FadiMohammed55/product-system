@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\CurrencyService;
+use PDOException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -674,4 +676,95 @@ class CheckoutTest extends TestCase
         );
     }
 
+    public function test_checkout_fails_when_product_has_unsupported_currency(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'name' => 'Unsupported Currency Product',
+            'price' => 100,
+            'currency' => 'GBP',
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 2,
+                ],
+            ])
+            ->post('/checkout');
+
+        $response->assertRedirect('/cart');
+
+        $response->assertSessionHas(
+            'error',
+            'One or more products have an unsupported currency.'
+        );
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->assertDatabaseCount('order_items', 0);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 5,
+        ]);
+
+        $this->assertSame(
+            2,
+            session('cart')[$product->id]
+        );
+    }
+
+    public function test_checkout_does_not_catch_unexpected_database_exceptions(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'currency' => 'USD',
+            'stock' => 5,
+        ]);
+
+        $currencyService = \Mockery::mock(CurrencyService::class);
+
+        $currencyService->shouldReceive('rate')
+            ->once()
+            ->with('USD')
+            ->andThrow(new PDOException('Simulated database failure'));
+
+        $this->app->instance(CurrencyService::class, $currencyService);
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($customer)
+                ->withSession([
+                    'cart' => [
+                        $product->id => 2,
+                    ],
+                ])
+                ->post('/checkout');
+
+            $this->fail('Expected PDOException was not thrown.');
+        } catch (PDOException $exception) {
+            $this->assertSame(
+                'Simulated database failure',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->assertDatabaseCount('order_items', 0);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 5,
+        ]);
+    }
 }
