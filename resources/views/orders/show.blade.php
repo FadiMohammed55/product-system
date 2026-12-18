@@ -91,7 +91,7 @@
                                             @endif
                                             <div class="cart-product-info">
                                                 <strong class="order-item-name">
-                                                    {{ $item->product_name }}
+                                                    {{ $item->product_name ?? $item->product?->name ?? 'Historical product information unavailable' }}
                                                 </strong>
                                                 <span>
                                                     Product #{{ $item->product->id }}
@@ -103,7 +103,7 @@
                                             </div>
                                             <div class="cart-product-info">
                                                 <strong class="order-item-name">
-                                                    {{ $item->product_name }}
+                                                    {{ $item->product_name ?? $item->product?->name ?? 'Historical product information unavailable' }}
                                                 </strong>
                                                 <span>
                                                     Product no longer available
@@ -128,13 +128,20 @@
                                         {{ number_format($item->price, 2) }}
                                     </strong>
                                     <span class="product-currency">
-                                        {{ $item->currency }}
+                                        {{ $item->currency ?? 'Currency not recorded' }}
                                     </span>
-                                    <br>
-                                    <small>
-                                        ≈ {{ number_format($item->converted_price, 2) }}
-                                        {{ $order->currency }}
-                                    </small>
+                                    @if ($item->converted_price !== null)
+                                        <br>
+                                        <small>
+                                            ≈ {{ number_format($item->converted_price, 2) }}
+                                            {{ $order->currency }}
+                                        </small>
+                                    @else
+                                        <br>
+                                        <small>
+                                            Converted price unavailable for this historical item
+                                        </small>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="order-item-quantity">
@@ -143,8 +150,12 @@
                                 </td>
                                 <td>
                                     <strong class="order-item-subtotal">
-                                        {{ number_format($item->converted_price * $item->quantity, 2) }}
-                                        <span>{{ $order->currency }}</span>
+                                        @if ($item->converted_price !== null)
+                                            {{ number_format($item->converted_price * $item->quantity, 2) }}
+                                            <span>{{ $order->currency }}</span>
+                                        @else
+                                            Not available
+                                        @endif
                                     </strong>
                                 </td>
                             </tr>

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -28,6 +29,95 @@ class OrderTest extends TestCase
             ->get('/orders');
 
         $response->assertOk();
+    }
+
+    public function test_historical_order_without_snapshot_data_displays_fallback_messages(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+        ]);
+
+        // Simulate an old order item with missing historical data.
+        $order->items()->create([
+            'product_id' => null,
+            'product_name' => null,
+            'quantity' => 2,
+            'price' => 100,
+            'currency' => null,
+            'converted_price' => null,
+        ]);
+
+        // Check the customer order details page.
+        $customerResponse = $this->actingAs($customer)
+            ->get("/orders/{$order->id}");
+
+        $customerResponse->assertOk();
+
+        $customerResponse->assertSee(
+            'Historical product information unavailable'
+        );
+
+        $customerResponse->assertSee('Currency not recorded');
+
+        $customerResponse->assertSee(
+            'Converted price unavailable for this historical item'
+        );
+
+        $customerResponse->assertDontSee('≈ 0.00');
+
+        // Check the admin order details page.
+        $adminResponse = $this->actingAs($admin)
+            ->get("/admin/orders/{$order->id}");
+
+        $adminResponse->assertOk();
+
+        $adminResponse->assertSee(
+            'Historical product information unavailable'
+        );
+
+        $adminResponse->assertSee('Currency not recorded');
+
+        $adminResponse->assertSee(
+            'Converted price unavailable for this historical item'
+        );
+
+        $adminResponse->assertDontSee('≈ 0.00');
+    }
+
+    public function test_database_prevents_deleting_customer_with_orders(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+        ]);
+
+        try {
+            $customer->delete();
+
+            $this->fail('The database should prevent deleting a customer who has orders.');
+        } catch (QueryException) {
+            // Expected: the foreign key prevents deleting the customer.
+        }
+
+        $this->assertDatabaseHas('users', [
+            'id' => $customer->id,
+        ]);
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'user_id' => $customer->id,
+        ]);
     }
 
     public function test_customer_cannot_view_another_customers_order(): void
@@ -417,6 +507,71 @@ class OrderTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'status' => 'completed',
+        ]);
+    }
+
+    public function test_database_rejects_order_items_with_zero_or_negative_quantity(): void
+    {
+        $order = Order::factory()->create();
+
+        foreach ([0, -1] as $quantity) {
+            try {
+                $order->items()->create([
+                    'product_id' => null,
+                    'product_name' => 'Test Product',
+                    'quantity' => $quantity,
+                    'price' => 100,
+                    'currency' => 'USD',
+                    'converted_price' => 100,
+                ]);
+
+                $this->fail(
+                    "The database should reject quantity {$quantity}."
+                );
+            } catch (QueryException) {
+                // Expected: the database rejects invalid quantities.
+            }
+        }
+
+        $this->assertDatabaseMissing('order_items', [
+            'order_id' => $order->id,
+            'quantity' => 0,
+        ]);
+
+        $this->assertDatabaseMissing('order_items', [
+            'order_id' => $order->id,
+            'quantity' => -1,
+        ]);
+    }
+
+    public function test_database_rejects_updating_order_item_quantity_to_zero(): void
+    {
+        $order = Order::factory()->create();
+
+        $item = $order->items()->create([
+            'product_id' => null,
+            'product_name' => 'Test Product',
+            'quantity' => 1,
+            'price' => 100,
+            'currency' => 'USD',
+            'converted_price' => 100,
+        ]);
+
+        try {
+            $item->update([
+                'quantity' => 0,
+            ]);
+
+            $this->fail(
+                'The database should reject updating quantity to zero.'
+            );
+        } catch (QueryException) {
+            // Expected: the database rejects the invalid update.
+        }
+
+        $this->assertDatabaseHas('order_items', [
+            'id' => $order->id,
+            'quantity' => 1,
         ]);
     }
 }

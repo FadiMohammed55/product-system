@@ -55,12 +55,19 @@ return new class extends Migration {
             );
         }
 
+        // Remove the current foreign key before changing the column.
+        Schema::table('order_items', function (Blueprint $table) {
+            $table->dropForeign(['product_id']);
+        });
+
+        // Restore product_id to its original non-nullable definition.
         Schema::table('order_items', function (Blueprint $table) {
             $table->unsignedBigInteger('product_id')
                 ->nullable(false)
                 ->change();
         });
 
+        // Restore the original foreign key and remove snapshot columns.
         Schema::table('order_items', function (Blueprint $table) {
             $table->foreign('product_id')
                 ->references('id')
@@ -72,12 +79,11 @@ return new class extends Migration {
                 'currency',
                 'converted_price',
             ]);
-
         });
 
+        // Remove the currency column from orders.
         Schema::table('orders', function (Blueprint $table) {
             $table->dropColumn('currency');
         });
-
     }
 };
