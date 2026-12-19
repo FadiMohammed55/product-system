@@ -169,9 +169,9 @@
 
                     <div class="current-image-box">
 
-                        @if ($product->image)
+                        @if ($product->image_url)
 
-                            <img src="{{ str_starts_with($product->image, 'uploads/') ? asset($product->image) : asset('storage/' . $product->image) }}"
+                            <img src="{{ $product->image_url }}"
                                 alt="{{ $product->name }}" class="current-product-image">
 
                             <div class="current-image-info">

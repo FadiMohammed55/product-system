@@ -155,8 +155,8 @@
                                 </td>
                                 <td>
                                     <div class="product-cell">
-                                        @if ($product->image)
-                                            <img src="{{ str_starts_with($product->image, 'uploads/') ? asset($product->image) : asset('storage/' . $product->image) }}"
+                                        @if ($product->image_url)
+                                            <img src="{{ $product->image_url }}"
                                                 alt="{{ $product->name }}" class="product-image">
                                         @else
                                             <div class="product-placeholder" aria-hidden="true">

@@ -94,14 +94,8 @@
                                 <td>
                                     <div class="product-cell">
                                         @if ($item->product)
-                                            @if ($item->product->image)
-                                                @php
-                                                    $imagePath = $item->product->image;
-                                                    $imageUrl = str_starts_with($imagePath, 'uploads/')
-                                                        ? asset($imagePath)
-                                                        : \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath);
-                                                @endphp
-                                                <img src="{{ $imageUrl }}" alt="{{ $item->product_name }}" class="product-image">
+                                            @if ($item->product->image_url)
+                                                <img src="{{ $item->product->image_url }}" alt="{{ $item->product_name }}" class="product-image">
                                             @else
                                                 <div class="product-placeholder" aria-hidden="true">
                                                     📦

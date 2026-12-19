@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProductTest extends TestCase
@@ -239,6 +240,56 @@ class ProductTest extends TestCase
         $this->assertTrue(Storage::disk('public')->exists($product->image));
     }
 
+    public function test_uploaded_image_is_deleted_when_product_creation_fails(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        // Simulate a failure when Laravel attempts to create the product.
+        Product::creating(function (Product $product): void {
+            throw new RuntimeException('Simulated product creation failure.');
+        });
+
+        // Allow the exception to reach this test instead of Laravel handling it.
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->post('/admin/products', [
+                    'name' => 'Failed Image Product',
+                    'price' => 100,
+                    'currency' => 'USD',
+                    'rating' => 4.5,
+                    'category_id' => $category->id,
+                    'stock' => 10,
+                    'image' => UploadedFile::fake()->image('product.jpg'),
+                ]);
+
+            $this->fail('The product creation exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Simulated product creation failure.',
+                $exception->getMessage()
+            );
+        }
+
+        // No Product should have been created.
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Failed Image Product',
+        ]);
+
+        // The uploaded image should have been removed.
+        $this->assertSame(
+            [],
+            Storage::disk('public')->allFiles('products')
+        );
+    }
+
     public function test_admin_can_replace_product_image(): void
     {
         Storage::fake('public');
@@ -279,6 +330,66 @@ class ProductTest extends TestCase
         $this->assertTrue(Storage::disk('public')->exists($product->image));
     }
 
+    public function test_new_image_is_deleted_when_product_update_fails(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $oldImage = UploadedFile::fake()
+            ->image('old-product.jpg')
+            ->store('products', 'public');
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'image' => $oldImage,
+        ]);
+
+        Product::updating(function (Product $product): void {
+            throw new RuntimeException('Simulated product update failure.');
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->put("/admin/products/{$product->id}", [
+                    'name' => $product->name,
+                    'price' => $product->price,
+                    'currency' => $product->currency,
+                    'rating' => $product->rating,
+                    'category_id' => $category->id,
+                    'stock' => $product->stock,
+                    'image' => UploadedFile::fake()->image('new-product.jpg'),
+                ]);
+
+            $this->fail('The product update exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Simulated product update failure.',
+                $exception->getMessage()
+            );
+        }
+
+        $product->refresh();
+
+        // The original image must remain associated with the product.
+        $this->assertSame($oldImage, $product->image);
+
+        // The original image must still exist.
+        $this->assertTrue(Storage::disk('public')->exists($oldImage));
+
+        // The newly uploaded image must have been deleted.
+        $this->assertSame(
+            [$oldImage],
+            Storage::disk('public')->allFiles('products')
+        );
+    }
+
     public function test_deleting_product_also_deletes_its_stored_image(): void
     {
         Storage::fake('public');
@@ -309,4 +420,250 @@ class ProductTest extends TestCase
         $this->assertFalse(Storage::disk('public')->exists($image));
     }
 
+    public function test_product_deletion_succeeds_when_image_cleanup_fails(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'image' => 'products/test-image.jpg',
+        ]);
+
+        Storage::shouldReceive('disk')
+            ->once()
+            ->with('public')
+            ->andThrow(new RuntimeException('Simulated image deletion failure.'));
+
+        $response = $this->actingAs($admin)
+            ->delete("/admin/products/{$product->id}");
+
+        $response->assertRedirect(route('admin.products.index'));
+
+        $response->assertSessionHas(
+            'success',
+            'Product deleted successfully.'
+        );
+
+        $this->assertDatabaseMissing('products', [
+            'id' => $product->id,
+        ]);
+    }
+
+    public function test_product_image_url_returns_public_storage_url(): void
+    {
+        Storage::fake('public');
+
+        $imagePath = UploadedFile::fake()
+            ->image('product.jpg')
+            ->store('products', 'public');
+
+        $product = Product::factory()->create([
+            'image' => $imagePath,
+        ]);
+
+        $this->assertSame(
+            asset('storage/' . $imagePath),
+            $product->image_url
+        );
+    }
+
+    public function test_product_image_url_returns_null_when_stored_image_is_missing(): void
+    {
+        Storage::fake('public');
+
+        $product = Product::factory()->create([
+            'image' => 'products/missing-image.jpg',
+        ]);
+
+        $this->assertNull($product->image_url);
+    }
+
+    public function test_product_image_url_returns_null_when_product_has_no_image(): void
+    {
+        $product = Product::factory()->create([
+            'image' => null,
+        ]);
+
+        $this->assertNull($product->image_url);
+    }
+
+    public function test_product_image_url_supports_legacy_uploads_path(): void
+    {
+        $directory = public_path('uploads');
+        $createdDirectory = !is_dir($directory);
+
+        if ($createdDirectory) {
+            mkdir($directory, 0777, true);
+        }
+
+        $filename = 'legacy-product-test.jpg';
+        $path = $directory . DIRECTORY_SEPARATOR . $filename;
+
+        file_put_contents($path, 'test image content');
+
+        try {
+            $product = Product::factory()->create([
+                'image' => 'uploads/' . $filename,
+            ]);
+
+            $this->assertSame(
+                asset('uploads/' . $filename),
+                $product->image_url
+            );
+        } finally {
+            if (file_exists($path)) {
+                unlink($path);
+            }
+
+            if ($createdDirectory && is_dir($directory)) {
+                rmdir($directory);
+            }
+        }
+    }
+
+    public function test_uploaded_image_is_deleted_when_product_creation_is_prevented(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        Product::creating(function (Product $product): bool {
+            return false;
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->post('/admin/products', [
+                    'name' => 'Test Product',
+                    'price' => 100,
+                    'currency' => 'USD',
+                    'rating' => 4.5,
+                    'category_id' => $category->id,
+                    'stock' => 10,
+                    'image' => UploadedFile::fake()->image('product.jpg'),
+                ]);
+
+            $this->fail('The product creation prevention exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Product creation was prevented.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Test Product',
+        ]);
+
+        $this->assertEmpty(Storage::disk('public')->allFiles('products'));
+    }
+
+    public function test_new_image_is_deleted_when_product_update_is_prevented(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $oldImage = UploadedFile::fake()
+            ->image('old.jpg')
+            ->store('products', 'public');
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'image' => $oldImage,
+        ]);
+
+        Product::updating(function (Product $product): bool {
+            return false;
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->put("/admin/products/{$product->id}", [
+                    'name' => $product->name,
+                    'price' => $product->price,
+                    'currency' => $product->currency,
+                    'rating' => $product->rating,
+                    'category_id' => $category->id,
+                    'stock' => $product->stock,
+                    'image' => UploadedFile::fake()->image('new.jpg'),
+                ]);
+
+            $this->fail('The product update prevention exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Product update was prevented.',
+                $exception->getMessage()
+            );
+        }
+
+        $product->refresh();
+
+        $this->assertSame($oldImage, $product->image);
+
+        $this->assertTrue(
+            Storage::disk('public')->exists($oldImage)
+        );
+
+        $this->assertCount(
+            1,
+            Storage::disk('public')->allFiles('products')
+        );
+    }
+
+    public function test_product_image_is_kept_when_product_deletion_is_prevented(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $image = UploadedFile::fake()
+            ->image('product.jpg')
+            ->store('products', 'public');
+
+        $product = Product::factory()->create([
+            'image' => $image,
+        ]);
+
+        Product::deleting(function (Product $product): bool {
+            return false;
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->delete("/admin/products/{$product->id}");
+
+            $this->fail('The product deletion prevention exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Product deletion was prevented.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+        ]);
+
+        $this->assertTrue(
+            Storage::disk('public')->exists($image)
+        );
+    }
 }
