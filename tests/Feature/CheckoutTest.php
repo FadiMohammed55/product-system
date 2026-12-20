@@ -807,4 +807,171 @@ class CheckoutTest extends TestCase
             'stock' => 7,
         ]);
     }
+
+    public function test_checkout_rejects_invalid_session_quantities(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => 100,
+            'stock' => 10,
+        ]);
+
+        $invalidQuantities = [
+            0,
+            -1,
+            1.5,
+            'invalid',
+            100,
+            [],
+        ];
+
+        foreach ($invalidQuantities as $quantity) {
+            $response = $this->actingAs($customer)
+                ->withSession([
+                    'cart' => [
+                        $product->id => $quantity,
+                    ],
+                ])
+                ->post('/checkout');
+
+            $response->assertRedirect('/cart');
+
+            $response->assertSessionHas(
+                'error',
+                'Your cart contains invalid quantities. Please review your cart.'
+            );
+
+            $this->assertDatabaseCount('orders', 0);
+
+            $this->assertDatabaseCount('order_items', 0);
+
+            $this->assertDatabaseHas('products', [
+                'id' => $product->id,
+                'stock' => 10,
+            ]);
+
+            $this->assertSame(
+                $quantity,
+                session('cart')[$product->id]
+            );
+        }
+    }
+
+    public function test_checkout_rejects_cart_that_is_not_an_array(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => 'invalid-cart-data',
+            ])
+            ->post('/checkout');
+
+        $response->assertRedirect('/cart');
+
+        $response->assertSessionHas(
+            'error',
+            'Your cart contains invalid data. Please review your cart.'
+        );
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_checkout_rolls_back_order_items_and_stock_when_item_creation_fails(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $firstProduct = Product::factory()->create([
+            'price' => 100,
+            'currency' => 'USD',
+            'stock' => 10,
+        ]);
+
+        $secondProduct = Product::factory()->create([
+            'price' => 100,
+            'currency' => 'USD',
+            'stock' => 8,
+        ]);
+
+        $currencyService = \Mockery::mock(CurrencyService::class);
+
+        $currencyService->shouldReceive('rate')
+            ->twice()
+            ->with('USD')
+            ->andReturn(1);
+
+        $currencyService->shouldReceive('baseCurrency')
+            ->once()
+            ->andReturn('USD');
+
+        $currencyService->shouldReceive('convertToBaseMinorUnits')
+            ->twice()
+            ->with('100.00', 'USD')
+            ->andReturn(10000);
+
+        $formatCallCount = 0;
+
+        $currencyService->shouldReceive('formatMinorUnits')
+            ->times(3)
+            ->andReturnUsing(function ($amount) use (&$formatCallCount) {
+                $formatCallCount++;
+
+                if ($formatCallCount === 3) {
+                    throw new PDOException('Simulated order item failure');
+                }
+
+                return number_format($amount / 100, 2, '.', '');
+            });
+
+        $this->app->instance(CurrencyService::class, $currencyService);
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($customer)
+                ->withSession([
+                    'cart' => [
+                        $firstProduct->id => 2,
+                        $secondProduct->id => 3,
+                    ],
+                ])
+                ->post('/checkout');
+
+            $this->fail('Expected PDOException was not thrown.');
+        } catch (PDOException $exception) {
+            $this->assertSame(
+                'Simulated order item failure',
+                $exception->getMessage()
+            );
+        }
+
+        // The order and its items must be rolled back.
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->assertDatabaseCount('order_items', 0);
+
+        // Both products must retain their original stock.
+        $this->assertDatabaseHas('products', [
+            'id' => $firstProduct->id,
+            'stock' => 10,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $secondProduct->id,
+            'stock' => 8,
+        ]);
+
+        // The cart must remain available after the failure.
+        $this->assertSame([
+            $firstProduct->id => 2,
+            $secondProduct->id => 3,
+        ], session('cart'));
+    }
 }

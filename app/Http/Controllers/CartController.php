@@ -9,9 +9,18 @@ use InvalidArgumentException;
 
 class CartController extends Controller
 {
+    /**
+     * The maximum quantity allowed for one product in the cart.
+     */
+    private const MAX_CART_QUANTITY = 99;
+
     public function index(Request $request, CurrencyService $currencyService)
     {
-        $cart = $request->session()->get('cart', []);
+        [$cart, $hasInvalidCartItems] = $this->normalizeCart(
+            $request->session()->get('cart', [])
+        );
+
+        $request->session()->put('cart', $cart);
 
         $products = Product::whereIn('id', array_keys($cart))
             ->with('category')
@@ -22,29 +31,15 @@ class CartController extends Controller
             ->map(fn($id) => (int) $id)
             ->all();
 
-        $cartProductIds = array_map(
-            'intval',
-            array_keys($cart)
-        );
-
         $missingProductIds = array_diff(
-            $cartProductIds,
+            array_keys($cart),
             $foundProductIds
         );
 
-        if (!empty($missingProductIds)) {
+        $hasMissingProducts = !empty($missingProductIds);
 
-            foreach ($missingProductIds as $productId) {
-                unset($cart[$productId]);
-            }
-
-            $request->session()->put('cart', $cart);
-
-            $request->session()->flash(
-                'error',
-                'Some products in your cart are no longer available.'
-            );
-
+        foreach ($missingProductIds as $productId) {
+            unset($cart[$productId]);
         }
 
         $convertedPrices = [];
@@ -78,13 +73,26 @@ class CartController extends Controller
 
         $total = $total / 100;
 
-        if ($hasUnsupportedCurrency) {
-            $request->session()->put('cart', $cart);
+        // Save the cleaned cart after removing unavailable products.
+        $request->session()->put('cart', $cart);
 
-            $request->session()->flash(
-                'error',
-                'Some products were removed because they have an unsupported currency.'
-            );
+        // Combine cart warnings into one flash message.
+        $messages = [];
+
+        if ($hasInvalidCartItems) {
+            $messages[] = 'Some invalid cart items were removed.';
+        }
+
+        if ($hasMissingProducts) {
+            $messages[] = 'Some Products in your cart are no longer available.';
+        }
+
+        if ($hasUnsupportedCurrency) {
+            $messages[] = 'Some products were removed because they have an unsupported currency.';
+        }
+
+        if (!empty($messages)) {
+            $request->session()->flash('error', implode(' ', $messages));
         }
 
         $products = $products->filter(function ($product) use ($cart, $convertedPrices) {
@@ -103,12 +111,17 @@ class CartController extends Controller
         ));
     }
 
-    public function store(Request $request, Product $product, CurrencyService $currencyService)
-    {
-        $cart = $request->session()->get('cart', []);
+    public function store(
+        Request $request,
+        Product $product,
+        CurrencyService $currencyService
+    ) {
+        [$cart] = $this->normalizeCart(
+            $request->session()->get('cart', [])
+        );
 
         /**
-         * Validate Product Currency
+         * Validate Product Currency.
          */
         try {
             $currencyService->rate($product->currency);
@@ -122,21 +135,26 @@ class CartController extends Controller
         }
 
         /**
-         * Check Product Stock
+         * Check Product Stock and Maximum Cart Quantity.
          */
         $currentQuantity = $cart[$product->id] ?? 0;
 
-        if ($currentQuantity >= $product->stock) {
+        $maximumQuantity = min(
+            self::MAX_CART_QUANTITY,
+            $product->stock
+        );
+
+        if ($currentQuantity >= $maximumQuantity) {
             return redirect()
                 ->route('products.index')
                 ->with(
                     'error',
-                    'This product is out of stock or the requested quantity is not available.'
+                    'This product is out of stock or the maximum available quantity has been reached.'
                 );
         }
 
         /**
-         * Add Product To Cart
+         * Add Product To Cart.
          */
         $cart[$product->id] = $currentQuantity + 1;
 
@@ -153,30 +171,49 @@ class CartController extends Controller
             'quantity' => 'required|integer|min:1|max:99',
         ]);
 
-        if ($validated['quantity'] > $product->stock) {
+        [$cart] = $this->normalizeCart(
+            $request->session()->get('cart', [])
+        );
+
+        $request->session()->put('cart', $cart);
+
+        if (!isset($cart[$product->id])) {
             return redirect()
                 ->route('cart.index')
                 ->with(
                     'error',
-                    'Requested quantity is greater than available stock.'
+                    'This product is no longer in your cart.'
                 );
         }
 
-        $cart = $request->session()->get('cart', []);
+        $maximumQuantity = min(
+            self::MAX_CART_QUANTITY,
+            $product->stock
+        );
 
-        if (isset($cart[$product->id])) {
-            $cart[$product->id] = $validated['quantity'];
+        if ($validated['quantity'] > $maximumQuantity) {
+            return redirect()
+                ->route('cart.index')
+                ->with(
+                    'error',
+                    'Requested quantity is greater than the available stock or maximum allowed quantity.'
+                );
         }
+
+        $cart[$product->id] = $validated['quantity'];
 
         $request->session()->put('cart', $cart);
 
         return redirect()
-            ->route('cart.index');
+            ->route('cart.index')
+            ->with('success', 'Cart quantity updated successfully.');
     }
 
     public function destroy(Request $request, Product $product)
     {
-        $cart = $request->session()->get('cart', []);
+        [$cart] = $this->normalizeCart(
+            $request->session()->get('cart', [])
+        );
 
         unset($cart[$product->id]);
 
@@ -185,5 +222,47 @@ class CartController extends Controller
         return redirect()
             ->route('cart.index')
             ->with('success', 'Product removed from cart');
+    }
+
+    /**
+     * Remove invalid product IDs and quantities from the session cart.
+     *
+     * @return array{0: array<int, int>, 1: bool}
+     */
+    private function normalizeCart(mixed $cart): array
+    {
+        if (!is_array($cart)) {
+            return [[], true];
+        }
+
+        $normalizedCart = [];
+        $hasInvalidItems = false;
+
+        foreach ($cart as $productId => $quantity) {
+            $validProductId = filter_var(
+                $productId,
+                FILTER_VALIDATE_INT
+            );
+
+            $validQuantity = is_int($quantity) || is_string($quantity)
+                ? filter_var($quantity, FILTER_VALIDATE_INT)
+                : false;
+
+            if (
+                $validProductId === false ||
+                $validProductId < 1 ||
+                $validQuantity === false ||
+                $validQuantity < 1 ||
+                $validQuantity > self::MAX_CART_QUANTITY
+            ) {
+                $hasInvalidItems = true;
+
+                continue;
+            }
+
+            $normalizedCart[$validProductId] = $validQuantity;
+        }
+
+        return [$normalizedCart, $hasInvalidItems];
     }
 }

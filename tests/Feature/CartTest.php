@@ -70,7 +70,7 @@ class CartTest extends TestCase
 
         $response->assertSessionHas(
             'error',
-            'This product is out of stock or the requested quantity is not available.'
+            'This product is out of stock or the maximum available quantity has been reached.'
         );
 
         $this->assertSame(
@@ -219,7 +219,7 @@ class CartTest extends TestCase
 
         $response->assertSessionHas(
             'error',
-            'Some products in your cart are no longer available.'
+            'Some Products in your cart are no longer available.'
         );
 
         // The deleted product should no longer exist in the cart.
@@ -313,7 +313,7 @@ class CartTest extends TestCase
 
         $response->assertSessionHas(
             'error',
-            'This product is out of stock or the requested quantity is not available.'
+            'This product is out of stock or the maximum available quantity has been reached.'
         );
 
         $response->assertSessionMissing('cart');
@@ -343,7 +343,7 @@ class CartTest extends TestCase
 
         $response->assertSessionHas(
             'error',
-            'Requested quantity is greater than available stock.'
+            'Requested quantity is greater than the available stock or maximum allowed quantity.'
         );
 
         $response->assertSessionHas('cart', [
@@ -399,5 +399,123 @@ class CartTest extends TestCase
                 return $prices[$product->id] === 22.99;
             })
             ->assertViewHas('total', 68.97);
+    }
+
+    public function test_cart_removes_invalid_session_quantities(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $products = Product::factory()->count(6)->create();
+
+        $cart = [
+            $products[0]->id => 0,
+            $products[1]->id => -2,
+            $products[2]->id => 1.5,
+            $products[3]->id => 'invalid',
+            $products[4]->id => 100,
+            $products[5]->id => [],
+        ];
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => $cart,
+            ])
+            ->get('/cart');
+
+        $response->assertOk();
+
+        $response->assertSessionHas('cart', []);
+
+        $response->assertSessionHas(
+            'error',
+            'Some invalid cart items were removed.'
+        );
+    }
+
+    public function test_customer_cannot_add_more_than_99_units_of_product(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 150,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 99,
+                ],
+            ])
+            ->post("/cart/{$product->id}");
+
+        $response->assertRedirect('/products');
+
+        $response->assertSessionHas(
+            'error',
+            'This product is out of stock or the maximum available quantity has been reached.'
+        );
+
+        $response->assertSessionHas('cart', [
+            $product->id => 99,
+        ]);
+    }
+
+    public function test_customer_cannot_update_product_not_in_cart(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create();
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [],
+            ])
+            ->patch("/cart/{$product->id}", [
+                'quantity' => 2,
+            ]);
+
+        $response->assertRedirect('/cart');
+
+        $response->assertSessionHas(
+            'error',
+            'This product is no longer in your cart.'
+        );
+
+        $response->assertSessionHas('cart', []);
+    }
+
+    public function test_customer_cannot_update_quantity_above_99(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 150,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 1,
+                ],
+            ])
+            ->patch("/cart/{$product->id}", [
+                'quantity' => 100,
+            ]);
+
+        $response->assertSessionHasErrors([
+            'quantity',
+        ]);
+
+        $response->assertSessionHas('cart', [
+            $product->id => 1,
+        ]);
     }
 }

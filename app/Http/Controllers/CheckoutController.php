@@ -12,6 +12,8 @@ use InvalidArgumentException;
 
 class CheckoutController extends Controller
 {
+    private const MAX_CART_QUANTITY = 99;
+
     public function store(Request $request, CurrencyService $currencyService)
     {
         $cart = $request->session()->get('cart', []);
@@ -23,14 +25,55 @@ class CheckoutController extends Controller
                 ->with('error', 'Your cart is empty');
         }
 
+        // Validate the cart structure before accessing its contents.
+        if (!is_array($cart)) {
+            return redirect()
+                ->route('cart.index')
+                ->with('error', 'Your cart contains invalid data. Please review your cart.');
+        }
+
+        // Validate product IDs and quantities stored in the session.
+        $normalizedCart = [];
+
+        foreach ($cart as $productId => $quantity) {
+            $validProductId = filter_var(
+                $productId,
+                FILTER_VALIDATE_INT
+            );
+
+            $validQuantity = is_int($quantity) || is_string($quantity)
+                ? filter_var($quantity, FILTER_VALIDATE_INT)
+                : false;
+
+            if (
+                $validProductId === false ||
+                $validProductId < 1 ||
+                $validQuantity === false ||
+                $validQuantity < 1 ||
+                $validQuantity > self::MAX_CART_QUANTITY
+            ) {
+                return redirect()
+                    ->route('cart.index')
+                    ->with(
+                        'error',
+                        'Your cart contains invalid quantities. Please review your cart.'
+                    );
+            }
+
+            $normalizedCart[$validProductId] = $validQuantity;
+        }
+
+        $cart = $normalizedCart;
+
         try {
             $order = DB::transaction(function () use ($request, $cart, $currencyService) {
+
                 // Retrieve and lock products to prevent concurrent stock changes.
                 $products = Product::whereIn('id', array_keys($cart))
                     ->lockForUpdate()
                     ->get();
 
-                $cartProductIds = array_map('intval', array_keys($cart));
+                $cartProductIds = array_keys($cart);
 
                 $foundProductIds = $products
                     ->pluck('id')
