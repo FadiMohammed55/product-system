@@ -6,7 +6,6 @@ use App\Models\Product;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use PhpParser\Node\Stmt\TryCatch;
 
 class CartController extends Controller
 {
@@ -60,9 +59,9 @@ class CartController extends Controller
             $quantity = $cart[$product->id];
 
             try {
-                $convertedPrice = $currencyService->convertToBase(
-                    (float) $product->price,
-                    $product->currency
+                $convertedPrice = $currencyService->convertToBaseMinorUnits(
+                    $product->price,
+                    $product->currency,
                 );
             } catch (InvalidArgumentException $exception) {
                 unset($cart[$product->id]);
@@ -72,10 +71,12 @@ class CartController extends Controller
                 continue;
             }
 
-            $convertedPrices[$product->id] = $convertedPrice;
+            $convertedPrices[$product->id] = $convertedPrice / 100;
 
             $total += $convertedPrice * $quantity;
         }
+
+        $total = $total / 100;
 
         if ($hasUnsupportedCurrency) {
             $request->session()->put('cart', $cart);

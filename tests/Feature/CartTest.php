@@ -374,4 +374,30 @@ class CartTest extends TestCase
 
         $response->assertSessionMissing('cart');
     }
+
+    public function test_cart_calculates_decimal_prices_using_minor_units(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => '19.99',
+            'currency' => 'EUR',
+            'stock' => 10,
+        ]);
+
+        $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 3,
+                ],
+            ])
+            ->get(route('cart.index'))
+            ->assertOk()
+            ->assertViewHas('convertedPrices', function ($prices) use ($product) {
+                return $prices[$product->id] === 22.99;
+            })
+            ->assertViewHas('total', 68.97);
+    }
 }

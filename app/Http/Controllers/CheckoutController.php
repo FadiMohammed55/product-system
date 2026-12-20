@@ -73,24 +73,27 @@ class CheckoutController extends Controller
                     }
                 }
 
-                // Calculate the order total in the base currency.
+                // Calculate converted unit prices and order total in minor units.
+                $convertedPrices = [];
                 $total = 0;
 
                 foreach ($products as $product) {
                     $quantity = $cart[$product->id];
 
-                    $convertedPrice = $currencyService->convertToBase(
-                        (float) $product->price,
+                    $convertedPrice = $currencyService->convertToBaseMinorUnits(
+                        $product->price,
                         $product->currency
                     );
+
+                    $convertedPrices[$product->id] = $convertedPrice;
 
                     $total += $convertedPrice * $quantity;
                 }
 
-                // Create the order.
+                // Create the order using an exact decimal amount.
                 $order = Order::create([
                     'user_id' => $request->user()->id,
-                    'total' => round($total, 2),
+                    'total' => $currencyService->formatMinorUnits($total),
                     'currency' => $currencyService->baseCurrency(),
                     'status' => 'pending',
                 ]);
@@ -99,18 +102,15 @@ class CheckoutController extends Controller
                 foreach ($products as $product) {
                     $quantity = $cart[$product->id];
 
-                    $convertedPrice = $currencyService->convertToBase(
-                        (float) $product->price,
-                        $product->currency
-                    );
-
                     $order->items()->create([
                         'product_id' => $product->id,
                         'product_name' => $product->name,
                         'quantity' => $quantity,
                         'price' => $product->price,
                         'currency' => $product->currency,
-                        'converted_price' => $convertedPrice,
+                        'converted_price' => $currencyService->formatMinorUnits(
+                            $convertedPrices[$product->id]
+                        ),
                     ]);
 
                     $product->decrement('stock', $quantity);

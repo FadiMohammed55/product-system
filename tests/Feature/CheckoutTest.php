@@ -767,4 +767,44 @@ class CheckoutTest extends TestCase
             'stock' => 5,
         ]);
     }
+
+    public function test_checkout_calculates_decimal_prices_and_order_total_accurately(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => '19.99',
+            'currency' => 'EUR',
+            'stock' => 10,
+        ]);
+
+        $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 3,
+                ],
+            ])
+            ->post(route('checkout.store'))
+            ->assertRedirect();
+
+        $order = Order::where('user_id', $customer->id)->firstOrFail();
+
+        $this->assertSame('68.97', (string) $order->total);
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'price' => '19.99',
+            'currency' => 'EUR',
+            'converted_price' => '22.99',
+            'quantity' => 3,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 7,
+        ]);
+    }
 }

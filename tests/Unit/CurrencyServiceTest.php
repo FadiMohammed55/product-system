@@ -57,4 +57,52 @@ class CurrencyServiceTest extends TestCase
 
         $this->assertSame(1.15, $service->rate('EUR'));
     }
+
+    public function test_decimal_amount_is_converted_to_minor_units(): void
+    {
+        $service = new CurrencyService();
+
+        $result = $service->convertToBaseMinorUnits('19.99', 'EUR');
+
+        $this->assertSame(2299, $result);
+    }
+
+    public function test_conversion_rounds_half_up(): void
+    {
+        $service = new CurrencyService();
+
+        // 0.50 EUR × 1.15 = 0.575 USD
+        // Rounded to two decimal places = 0.58 USD.
+        $result = $service->convertToBaseMinorUnits('0.50', 'EUR');
+
+        $this->assertSame(58, $result);
+    }
+
+    public function test_zero_amount_converts_to_zero_minor_units(): void
+    {
+        $service = new CurrencyService();
+
+        $result = $service->convertToBaseMinorUnits('0.00', 'EUR');
+
+        $this->assertSame(0, $result);
+    }
+
+    public function test_minor_unit_conversion_rejects_unsupported_currency(): void
+    {
+        $service = new CurrencyService();
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $service->convertToBaseMinorUnits('19.99', 'GBP');
+    }
+
+    public function test_minor_units_are_formatted_as_decimal_amounts(): void
+    {
+        $service = new CurrencyService();
+
+        $this->assertSame('22.99', $service->formatMinorUnits(2299));
+        $this->assertSame('1.00', $service->formatMinorUnits(100));
+        $this->assertSame('0.05', $service->formatMinorUnits(5));
+        $this->assertSame('0.00', $service->formatMinorUnits(0));
+    }
 }

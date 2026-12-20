@@ -570,7 +570,7 @@ class OrderTest extends TestCase
         }
 
         $this->assertDatabaseHas('order_items', [
-            'id' => $order->id,
+            'id' => $item->id,
             'quantity' => 1,
         ]);
     }
