@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AdminUserController extends Controller
 {
@@ -97,7 +98,46 @@ class AdminUserController extends Controller
             unset($validated['password']);
         }
 
-        $user->update($validated);
+        $result = DB::transaction(function () use ($user, $validated) {
+
+            // Lock all administrator records before checking their count.
+            $admins = User::where('role', 'admin')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            // Reload and lock the user being updated.
+            $lockedUser = User::whereKey($user->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Prevent removing the final administrator.
+            if (
+                $lockedUser->role === 'admin' &&
+                $validated['role'] === 'customer' &&
+                $admins->count() <= 1
+            ) {
+                return 'last_admin';
+            }
+
+            return $lockedUser->update($validated)
+                ? 'success'
+                : 'failed';
+        });
+
+        if ($result === 'last_admin') {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'role' => 'The system must have at least one administrator',
+                ]);
+        }
+
+        if ($result === 'failed') {
+            return back()
+                ->withInput()
+                ->with('error', 'Unable to update user. Please try again.');
+        }
 
         return redirect()
             ->route('admin.users.show', $user)
@@ -113,24 +153,54 @@ class AdminUserController extends Controller
                 ->with('error', 'You cannot delete your own account');
         }
 
-        // Prevent deleting the last administrator.
-        if (
-            $user->role === 'admin' &&
-            User::where('role', 'admin')->count() <= 1
-        ) {
+        $result = DB::transaction(function () use ($user) {
+
+            // Lock all administrator records before checking their count.
+            $admins = User::where('role', 'admin')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            // Reload and lock the user being deleted.
+            $lockedUser = User::whereKey($user->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Prevent deleting the final administrator.
+            if (
+                $lockedUser->role === 'admin' &&
+                $admins->count() <= 1
+            ) {
+                return 'last_admin';
+            }
+
+            // Preserve users that already have order history.
+            if ($lockedUser->orders()->exists()) {
+                return 'has_orders';
+            }
+
+            return $lockedUser->delete()
+                ? 'success'
+                : 'failed';
+        });
+
+        if ($result === 'last_admin') {
             return redirect()
                 ->route('admin.users.index')
                 ->with('error', 'The last administrator cannot be deleted');
         }
 
-        // Preserve users that already have order history.
-        if ($user->orders()->exists()) {
+        if ($result === 'has_orders') {
             return redirect()
                 ->route('admin.users.index')
                 ->with('error', 'This user cannot be deleted because they have existing orders');
         }
 
-        $user->delete();
+        if ($result === 'failed') {
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', 'Unable to delete user. Please try again.');
+        }
 
         return redirect()
             ->route('admin.users.index')

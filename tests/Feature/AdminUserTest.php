@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminUserTest extends TestCase
@@ -148,6 +149,120 @@ class AdminUserTest extends TestCase
         ]);
     }
 
+    public function test_admin_keeps_existing_password_when_password_is_empty(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'password' => 'OldPassword123!',
+        ]);
+
+        $oldPasswordHash = $user->password;
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => 'customer',
+                'password' => '',
+                'password_confirmation' => '',
+            ]);
+
+        $response->assertRedirect("/admin/users/{$user->id}");
+
+        $user->refresh();
+
+        $this->assertSame($oldPasswordHash, $user->password);
+        $this->assertTrue(Hash::check('OldPassword123!', $user->password));
+    }
+
+    public function test_admin_can_update_user_password(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'password' => 'OldPassword123!',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => 'customer',
+                'password' => 'NewPassword123!',
+                'password_confirmation' => 'NewPassword123!',
+            ]);
+
+        $response->assertRedirect("/admin/users/{$user->id}");
+
+        $user->refresh();
+
+        $this->assertTrue(Hash::check('NewPassword123!', $user->password));
+        $this->assertFalse(Hash::check('OldPassword123!', $user->password));
+    }
+
+    public function test_admin_cannot_update_user_with_duplicate_email(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $existingUser = User::factory()->create([
+            'email' => 'existing@example.com',
+            'role' => 'customer',
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'old@example.com',
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => $user->name,
+                'email' => $existingUser->email,
+                'role' => 'customer',
+            ]);
+
+        $response->assertSessionHasErrors('email');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => 'old@example.com',
+        ]);
+    }
+
+    public function test_admin_cannot_assign_invalid_role(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => 'super-admin',
+            ]);
+
+        $response->assertSessionHasErrors('role');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'role' => 'customer',
+        ]);
+    }
+
     public function test_admin_cannot_remove_own_admin_role(): void
     {
         $admin = User::factory()->create([
@@ -254,6 +369,64 @@ class AdminUserTest extends TestCase
 
         $this->assertDatabaseMissing('users', [
             'id' => $customer->id,
+        ]);
+    }
+
+    public function test_admin_does_not_report_success_when_user_update_is_prevented(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'name' => 'Old Name',
+            'role' => 'customer',
+        ]);
+
+        User::updating(function (User $model) use ($user) {
+            if ($model->is($user)) {
+                return false;
+            }
+        });
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/users/{$user->id}", [
+                'name' => 'New Name',
+                'email' => $user->email,
+                'role' => 'customer',
+            ]);
+
+        $response->assertSessionMissing('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Old Name',
+        ]);
+    }
+
+    public function test_admin_does_not_report_success_when_user_deletion_is_prevented(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        User::deleting(function (User $model) use ($user) {
+            if ($model->is($user)) {
+                return false;
+            }
+        });
+
+        $response = $this->actingAs($admin)
+            ->delete("/admin/users/{$user->id}");
+
+        $response->assertSessionMissing('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
         ]);
     }
 }
