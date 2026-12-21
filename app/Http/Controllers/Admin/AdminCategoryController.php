@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class AdminCategoryController extends Controller
 {
@@ -12,7 +15,9 @@ class AdminCategoryController extends Controller
     {
         $categories = Category::withCount('products')
             ->when($request->filled('search'), function ($query) use ($request) {
-                $query->where('name', 'like', '%' . $request->search . '%');
+                $search = trim($request->input('search'));
+
+                $query->where('name', 'like', '%' . $search . '%');
             })
             ->orderBy('id', 'desc')
             ->paginate(10)
@@ -29,12 +34,23 @@ class AdminCategoryController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name'),
+            ],
         ]);
 
-        Category::create($validated);
+        $category = Category::create($validated);
 
-        return redirect('/admin/categories');
+        if (!$category->exists) {
+            throw new RuntimeException('Category creation was prevented.');
+        }
+
+        return redirect()
+            ->route('admin.categories.index')
+            ->with('success', 'Category created successfully.');
     }
 
     public function edit(Category $category)
@@ -45,17 +61,47 @@ class AdminCategoryController extends Controller
     public function update(Request $request, Category $category)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name')->ignore($category->id),
+            ],
         ]);
 
-        $category->update($validated);
+        $updated = $category->update($validated);
 
-        return redirect('/admin/categories');
+        if (!$updated) {
+            throw new RuntimeException('Category update was prevented.');
+        }
+
+        return redirect()
+            ->route('admin.categories.index')
+            ->with('success', 'Category updated successfully.');
     }
 
     public function destroy(Category $category)
     {
-        if ($category->products()->exists()) {
+        $result = DB::transaction(function () use ($category) {
+            // Lock the category while checking its products.
+            $lockedCategory = Category::whereKey($category->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // A category containing products cannot be deleted.
+            if ($lockedCategory->products()->exists()) {
+                return 'has_products';
+            }
+
+            // Detect deletion prevented by an Eloquent event.
+            if (!$lockedCategory->delete()) {
+                return 'delete_prevented';
+            }
+
+            return 'deleted';
+        });
+
+        if ($result === 'has_products') {
             return redirect()
                 ->route('admin.categories.index')
                 ->with(
@@ -64,10 +110,12 @@ class AdminCategoryController extends Controller
                 );
         }
 
-        $category->delete();
+        if ($result === 'delete_prevented') {
+            throw new RuntimeException('Category deletion was prevented.');
+        }
 
         return redirect()
             ->route('admin.categories.index')
-            ->with('success', 'Category deleted successfully');
+            ->with('success', 'Category deleted successfully.');
     }
 }

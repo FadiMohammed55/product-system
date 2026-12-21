@@ -83,6 +83,122 @@ class ProductTest extends TestCase
         ]);
     }
 
+    public function test_admin_cannot_create_product_with_more_than_two_decimal_places(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->post('/admin/products', [
+                'name' => 'Invalid Price Product',
+                'price' => '99.999',
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => $category->id,
+                'stock' => 10,
+            ]);
+
+        $response->assertSessionHasErrors([
+            'price',
+        ]);
+
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Invalid Price Product',
+        ]);
+    }
+
+    public function test_admin_cannot_create_product_with_price_exceeding_database_limit(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->post('/admin/products', [
+                'name' => 'Too Expensive Product',
+                'price' => '100000000.00',
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => $category->id,
+                'stock' => 10,
+            ]);
+
+        $response->assertSessionHasErrors([
+            'price',
+        ]);
+
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Too Expensive Product',
+        ]);
+    }
+
+    public function test_admin_cannot_update_product_with_more_than_two_decimal_places(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Original Product',
+            'price' => 100,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/products/{$product->id}", [
+                'name' => 'Updated Product',
+                'price' => '99.999',
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => $category->id,
+                'stock' => 10,
+            ]);
+
+        $response->assertSessionHasErrors([
+            'price',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'name' => 'Original Product',
+            'price' => 100,
+        ]);
+    }
+
+    public function test_admin_cannot_create_product_with_stock_exceeding_database_limit(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->post('/admin/products', [
+                'name' => 'Test Product',
+                'price' => 100,
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => $category->id,
+                'stock' => '4294967296',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'stock',
+        ]);
+
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Test Product',
+        ]);
+    }
+
     public function test_admin_can_update_product(): void
     {
         $admin = User::factory()->create([
@@ -117,6 +233,75 @@ class ProductTest extends TestCase
             'rating' => 4.5,
             'category_id' => $category->id,
             'stock' => 20,
+        ]);
+    }
+
+    public function test_admin_cannot_update_product_with_stock_exceeding_database_limit(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Original Product',
+            'stock' => 10,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/products/{$product->id}", [
+                'name' => 'Updated Product',
+                'price' => 100,
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => $category->id,
+                'stock' => '4294967296',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'stock',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'name' => 'Original Product',
+            'stock' => 10,
+        ]);
+    }
+
+    public function test_admin_cannot_update_product_with_nonexistent_category(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Original Product',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/products/{$product->id}", [
+                'name' => 'Updated Product',
+                'price' => 100,
+                'currency' => 'USD',
+                'rating' => 4.5,
+                'category_id' => 99999,
+                'stock' => 10,
+            ]);
+
+        $response->assertSessionHasErrors([
+            'category_id',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'name' => 'Original Product',
+            'category_id' => $category->id,
         ]);
     }
 

@@ -73,7 +73,13 @@ class AdminProductController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => [
+                'required',
+                'numeric',
+                'min:0',
+                'max:99999999.99',
+                'decimal:0,2',
+            ],
             'currency' => [
                 'required',
                 'string',
@@ -83,7 +89,12 @@ class AdminProductController extends Controller
             'rating' => 'required|numeric|min:0|max:5',
             'category_id' => 'required|exists:categories,id',
             'image' => 'nullable|image|max:2048',
-            'stock' => 'required|integer|min:0',
+            'stock' => [
+                'required',
+                'integer',
+                'min:0',
+                'max:4294967295',
+            ],
         ]);
 
         $imagePath = null;
@@ -136,7 +147,13 @@ class AdminProductController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => [
+                'required',
+                'numeric',
+                'min:0',
+                'max:99999999.99',
+                'decimal:0,2',
+            ],
             'currency' => [
                 'required',
                 'string',
@@ -146,7 +163,12 @@ class AdminProductController extends Controller
             'rating' => 'required|numeric|min:0|max:5',
             'category_id' => 'required|exists:categories,id',
             'image' => 'nullable|image|max:2048',
-            'stock' => 'required|integer|min:0',
+            'stock' => [
+                'required',
+                'integer',
+                'min:0',
+                'max:4294967295',
+            ],
         ]);
 
         $oldImage = $product->image;

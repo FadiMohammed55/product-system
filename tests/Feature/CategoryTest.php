@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\User;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CategoryTest extends TestCase
@@ -73,6 +75,21 @@ class CategoryTest extends TestCase
         ]);
     }
 
+    public function test_database_prevents_duplicate_category_names(): void
+    {
+        Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('categories')->insert([
+            'name' => 'Electronics',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     public function test_admin_can_update_category(): void
     {
         $admin = User::factory()->create([
@@ -93,6 +110,60 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', [
             'id' => $category->id,
             'name' => 'Updated Category',
+        ]);
+    }
+
+    public function test_admin_can_update_category_without_changing_its_name(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/categories/{$category->id}", [
+                'name' => 'Electronics',
+            ]);
+
+        $response->assertRedirect('/admin/categories');
+
+        $response->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+            'name' => 'Electronics',
+        ]);
+    }
+
+    public function test_admin_cannot_update_category_to_an_existing_name(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        $category = Category::factory()->create([
+            'name' => 'Books',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/categories/{$category->id}", [
+                'name' => 'Electronics',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'name',
+        ]);
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+            'name' => 'Books',
         ]);
     }
 
@@ -141,6 +212,28 @@ class CategoryTest extends TestCase
             'id' => $category->id,
             'name' => 'Electronics',
         ]);
+    }
+
+    public function test_category_deletion_failure_throws_exception(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        Category::deleting(function () {
+            return false;
+        });
+
+        $this->withoutExceptionHandling();
+
+        $this->expectException(\RuntimeException::class);
+
+        $this->actingAs($admin)
+            ->delete("/admin/categories/{$category->id}");
     }
 
     public function test_customer_cannot_create_category(): void
@@ -305,5 +398,20 @@ class CategoryTest extends TestCase
         });
 
         $response->assertSee('search=Electronics', false);
+    }
+
+    public function test_database_prevents_deleting_category_with_products(): void
+    {
+        $category = Category::factory()->create();
+
+        Product::factory()->create([
+            'category_id' => $category->id,
+        ]);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+
+        DB::table('categories')
+            ->where('id', $category->id)
+            ->delete();
     }
 }
