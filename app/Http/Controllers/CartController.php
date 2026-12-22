@@ -3,22 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Services\CartService;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 class CartController extends Controller
 {
-    /**
-     * The maximum quantity allowed for one product in the cart.
-     */
-    private const MAX_CART_QUANTITY = 99;
-
-    public function index(Request $request, CurrencyService $currencyService)
+    public function index(Request $request, CurrencyService $currencyService, CartService $cartService)
     {
-        [$cart, $hasInvalidCartItems] = $this->normalizeCart(
+        $normalizedCart = $cartService->normalize(
             $request->session()->get('cart', [])
         );
+
+        $cart = $normalizedCart['cart'];
+        $hasInvalidCartItems = $normalizedCart['has_invalid_items'];
 
         $request->session()->put('cart', $cart);
 
@@ -114,11 +113,12 @@ class CartController extends Controller
     public function store(
         Request $request,
         Product $product,
-        CurrencyService $currencyService
+        CurrencyService $currencyService,
+        CartService $cartService
     ) {
-        [$cart] = $this->normalizeCart(
+        $cart = $cartService->normalize(
             $request->session()->get('cart', [])
-        );
+        )['cart'];
 
         /**
          * Validate Product Currency.
@@ -140,7 +140,7 @@ class CartController extends Controller
         $currentQuantity = $cart[$product->id] ?? 0;
 
         $maximumQuantity = min(
-            self::MAX_CART_QUANTITY,
+            CartService::MAX_CART_QUANTITY,
             $product->stock
         );
 
@@ -165,15 +165,15 @@ class CartController extends Controller
             ->with('success', 'Product added to cart successfully');
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product, CartService $cartService)
     {
         $validated = $request->validate([
             'quantity' => 'required|integer|min:1|max:99',
         ]);
 
-        [$cart] = $this->normalizeCart(
+        $cart = $cartService->normalize(
             $request->session()->get('cart', [])
-        );
+        )['cart'];
 
         $request->session()->put('cart', $cart);
 
@@ -187,7 +187,7 @@ class CartController extends Controller
         }
 
         $maximumQuantity = min(
-            self::MAX_CART_QUANTITY,
+            CartService::MAX_CART_QUANTITY,
             $product->stock
         );
 
@@ -209,11 +209,11 @@ class CartController extends Controller
             ->with('success', 'Cart quantity updated successfully.');
     }
 
-    public function destroy(Request $request, Product $product)
+    public function destroy(Request $request, Product $product, CartService $cartService)
     {
-        [$cart] = $this->normalizeCart(
+        $cart = $cartService->normalize(
             $request->session()->get('cart', [])
-        );
+        )['cart'];
 
         unset($cart[$product->id]);
 
@@ -224,45 +224,4 @@ class CartController extends Controller
             ->with('success', 'Product removed from cart');
     }
 
-    /**
-     * Remove invalid product IDs and quantities from the session cart.
-     *
-     * @return array{0: array<int, int>, 1: bool}
-     */
-    private function normalizeCart(mixed $cart): array
-    {
-        if (!is_array($cart)) {
-            return [[], true];
-        }
-
-        $normalizedCart = [];
-        $hasInvalidItems = false;
-
-        foreach ($cart as $productId => $quantity) {
-            $validProductId = filter_var(
-                $productId,
-                FILTER_VALIDATE_INT
-            );
-
-            $validQuantity = is_int($quantity) || is_string($quantity)
-                ? filter_var($quantity, FILTER_VALIDATE_INT)
-                : false;
-
-            if (
-                $validProductId === false ||
-                $validProductId < 1 ||
-                $validQuantity === false ||
-                $validQuantity < 1 ||
-                $validQuantity > self::MAX_CART_QUANTITY
-            ) {
-                $hasInvalidItems = true;
-
-                continue;
-            }
-
-            $normalizedCart[$validProductId] = $validQuantity;
-        }
-
-        return [$normalizedCart, $hasInvalidItems];
-    }
 }

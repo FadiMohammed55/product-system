@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CartTest extends TestCase
@@ -21,6 +22,77 @@ class CartTest extends TestCase
             ->get('/cart');
 
         $response->assertOk();
+    }
+
+    public function test_cart_displays_product_image_from_public_storage(): void
+    {
+        Storage::fake('public');
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $imagePath = 'products/test-product.jpg';
+
+        Storage::disk('public')->put($imagePath, 'fake image content');
+
+        $product = Product::factory()->create([
+            'name' => 'Test Product',
+            'image' => $imagePath,
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 1,
+                ],
+            ])
+            ->get(route('cart.index'));
+
+        $response->assertOk();
+
+        $response->assertSee(
+            asset('storage/' . $imagePath),
+            false
+        );
+
+        $response->assertSee('alt="Test Product"', false);
+    }
+
+    public function test_cart_displays_placeholder_when_product_image_is_missing(): void
+    {
+        Storage::fake('public');
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'name' => 'Missing Image Product',
+            'image' => 'products/missing-image.jpg',
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 1,
+                ],
+            ])
+            ->get(route('cart.index'));
+
+        $response->assertOk();
+
+        $response->assertSee(
+            'cart-product-placeholder',
+            false
+        );
+
+        $response->assertDontSee(
+            'storage/products/missing-image.jpg',
+            false
+        );
     }
 
     public function test_customer_can_add_product_to_cart(): void

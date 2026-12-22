@@ -46,6 +46,28 @@ class CategoryTest extends TestCase
         ]);
     }
 
+    public function test_admin_cannot_create_category_with_name_that_differs_only_by_letter_case(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->post('/admin/categories', [
+                'name' => 'electronics',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'name',
+        ]);
+
+        $this->assertDatabaseCount('categories', 1);
+    }
+
     public function test_category_creation_fails_with_invalid_data(): void
     {
         $admin = User::factory()->create([
@@ -84,7 +106,8 @@ class CategoryTest extends TestCase
         $this->expectException(QueryException::class);
 
         DB::table('categories')->insert([
-            'name' => 'Electronics',
+            'name' => 'electronics',
+            'name_key' => hash('sha256', strtolower('electronics')),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -155,6 +178,35 @@ class CategoryTest extends TestCase
         $response = $this->actingAs($admin)
             ->put("/admin/categories/{$category->id}", [
                 'name' => 'Electronics',
+            ]);
+
+        $response->assertSessionHasErrors([
+            'name',
+        ]);
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+            'name' => 'Books',
+        ]);
+    }
+
+    public function test_admin_cannot_update_category_to_name_that_differs_only_by_letter_case(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        Category::factory()->create([
+            'name' => 'Electronics',
+        ]);
+
+        $category = Category::factory()->create([
+            'name' => 'Books',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put("/admin/categories/{$category->id}", [
+                'name' => 'electronics',
             ]);
 
         $response->assertSessionHasErrors([

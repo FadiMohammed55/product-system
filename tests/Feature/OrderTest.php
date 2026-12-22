@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 class OrderTest extends TestCase
@@ -574,4 +575,62 @@ class OrderTest extends TestCase
             'quantity' => 1,
         ]);
     }
+
+    public function test_cancelling_order_rolls_back_when_status_update_is_prevented(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 7,
+        ]);
+
+        $order = Order::factory()->create([
+            'status' => 'pending',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 3,
+            'price' => $product->price,
+            'currency' => $product->currency,
+            'converted_price' => $product->price,
+        ]);
+
+        // Simulate an Eloquent event preventing the order update.
+        Order::updating(function (Order $order): bool {
+            return $order->status !== 'cancelled';
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($admin)
+                ->patch("/admin/orders/{$order->id}/status", [
+                    'status' => 'cancelled',
+                ]);
+
+            $this->fail('Expected the prevented update to throw an exception.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Order status update was prevented.',
+                $exception->getMessage()
+            );
+        }
+
+        // The order status must remain unchanged.
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+        ]);
+
+        // The product stock must remain unchanged.
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 7,
+        ]);
+    }
+
 }

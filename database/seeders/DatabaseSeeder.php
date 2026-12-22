@@ -15,10 +15,16 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (!app()->environment('local')) {
+            $this->command?->warn(
+                'Database seeding is disabled outside the local environment.'
+            );
+
+            return;
+        }
         // ========================================
         // Users
         // ========================================
-
         $customer = User::factory()->create([
             'name' => 'Customer',
             'email' => 'customer@test.com',

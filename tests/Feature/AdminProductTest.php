@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminProductTest extends TestCase
@@ -183,5 +184,52 @@ class AdminProductTest extends TestCase
         $secondPage->assertOk();
         $secondPage->assertSee('Phone Model');
         $secondPage->assertSee('of 16 products');
+    }
+
+    public function test_admin_dashboard_displays_product_image_from_public_storage(): void
+    {
+        Storage::fake('public');
+
+        Storage::disk('public')->put(
+            'products/dashboard-test.jpg',
+            'fake image content'
+        );
+
+        $admin = $this->createAdmin();
+
+        Product::factory()->create([
+            'name' => 'Dashboard Image Product',
+            'image' => 'products/dashboard-test.jpg',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.dashboard'));
+
+        $response->assertOk();
+
+        $response->assertSee(
+            'src="' . asset('storage/products/dashboard-test.jpg') . '"',
+            false
+        );
+
+        $response->assertSee('Dashboard Image Product');
+    }
+
+    public function test_admin_dashboard_displays_placeholder_when_product_has_no_image(): void
+    {
+        $admin = $this->createAdmin();
+
+        Product::factory()->create([
+            'name' => 'Product Without Image',
+            'image' => null,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.dashboard'));
+
+        $response->assertOk();
+
+        $response->assertSee('Product Without Image');
+        $response->assertSee('product-placeholder');
     }
 }

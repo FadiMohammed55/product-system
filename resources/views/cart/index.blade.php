@@ -81,9 +81,8 @@
                             <tr>
                                 <td>
                                     <div class="cart-product">
-                                        @if ($product->image)
-                                            <img src="{{ str_starts_with($product->image, 'uploads/') ? asset($product->image) : asset('storage/' . $product->image) }}" alt="{{ $product->name }}"
-                                                class="cart-product-image">
+                                        @if ($product->image_url)
+                                            <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="cart-product-image">
                                         @else
                                             <div class="cart-product-placeholder" aria-hidden="true">
                                                 📦

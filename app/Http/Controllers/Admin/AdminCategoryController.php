@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class AdminCategoryController extends Controller
@@ -38,7 +38,13 @@ class AdminCategoryController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('categories', 'name'),
+                function ($attribute, $value, $fail) {
+                    $nameKey = hash('sha256', Str::lower(trim($value)));
+
+                    if (Category::where('name_key', $nameKey)->exists()) {
+                        $fail('The category name has already been taken.');
+                    }
+                },
             ],
         ]);
 
@@ -65,7 +71,17 @@ class AdminCategoryController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('categories', 'name')->ignore($category->id),
+                function ($attribute, $value, $fail) use ($category) {
+                    $nameKey = hash('sha256', Str::lower(trim($value)));
+
+                    $exists = Category::where('name_key', $nameKey)
+                        ->where('id', '<>', $category->id)
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('The category name has already been taken.');
+                    }
+                },
             ],
         ]);
 

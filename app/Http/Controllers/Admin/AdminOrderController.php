@@ -8,6 +8,7 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class AdminOrderController extends Controller
 {
@@ -52,7 +53,7 @@ class AdminOrderController extends Controller
                 ]);
             }
 
-            // Completed orders cannot be cancelled.
+            // Completed orders cannot be changed.
             if (
                 $lockedOrder->status === 'completed' &&
                 $newStatus !== 'completed'
@@ -62,9 +63,23 @@ class AdminOrderController extends Controller
                 ]);
             }
 
+            $previousStatus = $lockedOrder->status;
+
+            // Update the order before restoring stock.
+            // If an Eloquent event prevents the update, roll back the transaction.
+            if (
+                !$lockedOrder->update([
+                    'status' => $newStatus,
+                ])
+            ) {
+                throw new RuntimeException(
+                    'Order status update was prevented.'
+                );
+            }
+
             // Restore stock only when cancelling for the first time.
             if (
-                $lockedOrder->status !== 'cancelled' &&
+                $previousStatus !== 'cancelled' &&
                 $newStatus === 'cancelled'
             ) {
                 $items = $lockedOrder->items()->get();
@@ -85,10 +100,6 @@ class AdminOrderController extends Controller
                     }
                 }
             }
-
-            $lockedOrder->update([
-                'status' => $newStatus,
-            ]);
         });
 
         return redirect()
