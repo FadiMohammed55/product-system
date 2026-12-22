@@ -93,6 +93,60 @@ class RegistrationTest extends TestCase
         ]);
     }
 
+    public function test_registration_is_rate_limited_after_three_attempts(): void
+    {
+        for ($i = 1; $i <= 3; $i++) {
+            $response = $this->post('/register', [
+                'name' => 'Test Customer',
+                'email' => "customer{$i}@test.com",
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+            $response->assertRedirect('/login');
+        }
+
+        $response = $this->post('/register', [
+            'name' => 'Fourth Customer',
+            'email' => 'customer4@test.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+        $response->assertStatus(429);
+
+        $this->assertDatabaseCount('users', 3);
+    }
+
+    public function test_registration_is_rate_limited_after_ten_attempts_per_hour(): void
+    {
+        for ($i = 1; $i <= 10; $i++) {
+            $this->travel($i === 1 ? 0 : 20)->seconds();
+
+            $response = $this->post('/register', [
+                'name' => 'Test Customer',
+                'email' => "hourly{$i}@test.com",
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+            $response->assertRedirect('/login');
+        }
+
+        $this->travel(20)->seconds();
+
+        $response = $this->post('/register', [
+            'name' => 'Eleventh Customer',
+            'email' => 'hourly11@test.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+        $response->assertStatus(429);
+
+        $this->assertDatabaseCount('users', 10);
+    }
+
     public function test_registration_rejects_email_that_already_exists_with_different_case(): void
     {
         User::factory()->create([

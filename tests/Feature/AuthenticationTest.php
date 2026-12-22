@@ -139,4 +139,25 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticatedAs($customer);
     }
+
+    public function test_security_headers_are_added_to_web_responses(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+
+        $response->assertHeader(
+            'Referrer-Policy',
+            'strict-origin-when-cross-origin'
+        );
+
+        $response->assertHeader(
+            'Permissions-Policy',
+            'camera=(), microphone=(), geolocation=()'
+        );
+    }
 }
