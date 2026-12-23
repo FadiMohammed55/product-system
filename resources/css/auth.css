@@ -40,7 +40,7 @@
         ),
         var(--auth-bg);
     color: var(--auth-text);
-    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-family: "Instrument Sans", "Segoe UI", Arial, sans-serif;
     box-sizing: border-box;
 }
 

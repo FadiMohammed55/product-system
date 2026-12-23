@@ -32,6 +32,35 @@ class OrderTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_checkout_success_message_is_displayed_on_order_details_page(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => 100,
+            'currency' => 'USD',
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 1,
+                ],
+            ])
+            ->post(route('checkout.store'))
+            ->assertRedirect();
+
+        $order = Order::where('user_id', $customer->id)->firstOrFail();
+
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Order placed successfully');
+    }
+
     public function test_historical_order_without_snapshot_data_displays_fallback_messages(): void
     {
         $customer = User::factory()->create([

@@ -20,6 +20,12 @@
 
     </div>
 
+    @if (session('success'))
+        <div class="store-alert store-alert-success" role="status">
+            {{ session('success') }}
+        </div>
+    @endif
+
     <div class="customer-order-info">
 
         <div class="customer-order-stat">
@@ -82,8 +88,8 @@
                                     <div class="cart-product">
                                         @if ($item->product)
                                             @if ($item->product->image_url)
-                                                <img src="{{ $item->product->image_url }}"
-                                                    alt="{{ $item->product_name }}" class="cart-product-image">
+                                                <img src="{{ $item->product->image_url }}" alt="{{ $item->product_name }}"
+                                                    class="cart-product-image">
                                             @else
                                                 <div class="cart-product-placeholder" aria-hidden="true">
                                                     📦

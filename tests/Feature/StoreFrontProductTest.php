@@ -262,4 +262,19 @@ class StoreFrontProductTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_products_page_displays_validation_errors_for_invalid_filters(): void
+    {
+        $this->actingAsCustomer();
+
+        $response = $this->from(route('products.index'))
+            ->followingRedirects()
+            ->get(route('products.index', [
+                'sort' => 'invalid_sort',
+            ]));
+
+        $response->assertOk();
+
+        $response->assertSee('The selected sort is invalid.');
+    }
 }

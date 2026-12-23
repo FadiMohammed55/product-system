@@ -29,6 +29,12 @@
         </div>
     @endif
 
+    @if ($errors->has('quantity'))
+        <div class="store-alert store-alert-danger" role="alert">
+            {{ $errors->first('quantity') }}
+        </div>
+    @endif
+
     @if ($products->isEmpty())
 
         <div class="customer-empty-state">

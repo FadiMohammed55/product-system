@@ -108,7 +108,7 @@
 
         </div>
 
-        <div class="customer-pagination">
+        <div class="product-pagination customer-pagination">
             {{ $orders->links() }}
         </div>
 

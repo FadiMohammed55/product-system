@@ -118,7 +118,7 @@
 
         </div>
 
-        <div class="admin-pagination">
+        <div class="pagination-wrapper">
             {{ $orders->links() }}
         </div>
 

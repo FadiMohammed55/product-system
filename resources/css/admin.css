@@ -82,7 +82,7 @@ body {
     min-height: 100vh;
     background: var(--bg-page);
     color: var(--text-primary);
-    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-family: "Instrument Sans", "Segoe UI", Arial, sans-serif;
     line-height: 1.5;
 }
 
@@ -1308,6 +1308,7 @@ form label {
 
 .form-control,
 form input[type="text"],
+form input[type="search"],
 form input[type="number"],
 form input[type="email"],
 form input[type="password"],

@@ -223,6 +223,35 @@ class CartTest extends TestCase
         ]);
     }
 
+    public function test_cart_displays_validation_error_for_invalid_quantity(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 5,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $product->id => 1,
+                ],
+            ])
+            ->from(route('cart.index'))
+            ->followingRedirects()
+            ->patch(route('cart.update', $product), [
+                'quantity' => 0,
+            ]);
+
+        $response->assertOk();
+
+        $response->assertSee(
+            'The quantity field must be at least 1.'
+        );
+    }
+
     public function test_customer_can_remove_product_from_cart(): void
     {
         $customer = User::factory()->create([

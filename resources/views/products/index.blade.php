@@ -30,6 +30,16 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="store-alert store-alert-danger" role="alert">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- Search and Filters --}}
     <form action="{{ route('products.index') }}" method="get" class="product-filters">
 
@@ -113,8 +123,7 @@
                     <div class="customer-product-image">
 
                         @if ($product->image_url)
-                            <img src="{{ $product->image_url }}"
-                                alt="{{ $product->name }}">
+                            <img src="{{ $product->image_url }}" alt="{{ $product->name }}">
                         @else
                             <div class="customer-no-image">
                                 No Image

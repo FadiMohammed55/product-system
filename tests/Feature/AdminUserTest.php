@@ -429,4 +429,27 @@ class AdminUserTest extends TestCase
             'id' => $user->id,
         ]);
     }
+
+    public function test_edit_user_page_displays_error_flash_message(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->withSession([
+                'error' => 'Unable to update user. Please try again.',
+            ])
+            ->get(route('admin.users.edit', $user));
+
+        $response->assertOk();
+
+        $response->assertSee(
+            'Unable to update user. Please try again.'
+        );
+    }
 }

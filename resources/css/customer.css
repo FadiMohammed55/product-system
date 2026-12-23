@@ -80,7 +80,7 @@ body {
     min-height: 100vh;
     background: var(--store-bg);
     color: var(--store-text-primary);
-    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-family: "Instrument Sans", "Segoe UI", Arial, sans-serif;
     line-height: 1.5;
 }
 
@@ -985,7 +985,7 @@ img {
     box-shadow: var(--store-shadow-sm);
 }
 
-.customer-order-stat span {
+.customer-order-stat > span {
     display: block;
     margin-bottom: 6px;
     color: var(--store-text-muted);
