@@ -87,18 +87,30 @@ class AdminOrderController extends Controller
                 $previousStatus !== 'cancelled' &&
                 $newStatus === 'cancelled'
             ) {
-                $items = $lockedOrder->items()->get();
+                $items = $lockedOrder->items()
+                    ->orderBy('id')
+                    ->get();
+
+                // Lock all affected products in a consistent order to reduce deadlocks.
+                $productIds = $items->pluck('product_id')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values();
+
+                $products = Product::whereIn('id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
                 foreach ($items as $item) {
-
                     // Skip products that have already been deleted.
                     if ($item->product_id === null) {
                         continue;
                     }
 
-                    $product = Product::whereKey($item->product_id)
-                        ->lockForUpdate()
-                        ->first();
+                    $product = $products->get($item->product_id);
 
                     if ($product) {
                         if ($product->stock > self::MAX_PRODUCT_STOCK - $item->quantity) {
