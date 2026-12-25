@@ -232,4 +232,42 @@ class AdminProductTest extends TestCase
         $response->assertSee('Product Without Image');
         $response->assertSee('product-placeholder');
     }
+
+    public function test_admin_product_filters_reject_malformed_query_values(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.products.index', [
+                'search' => ['invalid'],
+                'category_id' => 'not-an-id',
+                'currency' => 'GBP',
+                'stock' => 'unknown',
+            ]));
+
+        $response->assertSessionHasErrors([
+            'search',
+            'category_id',
+            'currency',
+            'stock',
+        ]);
+    }
+
+
+    public function test_admin_product_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        Product::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.products.index', ['page' => 999]));
+
+        $response->assertRedirect(route('admin.products.index', ['page' => 1]));
+    }
+
 }

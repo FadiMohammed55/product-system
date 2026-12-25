@@ -18,14 +18,20 @@
     </div>
 
     @if (session('success'))
-        <div class="store-alert store-alert-success">
+        <div class="store-alert store-alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
 
     @if (session('error'))
-        <div class="store-alert store-alert-danger">
+        <div class="store-alert store-alert-danger" role="alert">
             {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($totalExceedsMaximum)
+        <div class="store-alert store-alert-danger" role="alert">
+            Cart total exceeds the maximum supported order amount. Remove some products or reduce quantities before checkout.
         </div>
     @endif
 
@@ -166,8 +172,12 @@
                     Cart Total
                 </span>
                 <strong>
-                    {{ number_format($total, 2) }}
-                    {{ $baseCurrency }}
+                    @if ($totalExceedsMaximum)
+                        Exceeds supported limit
+                    @else
+                        {{ number_format($total, 2) }}
+                        {{ $baseCurrency }}
+                    @endif
                 </strong>
             </div>
 
@@ -175,7 +185,7 @@
 
                 @csrf
 
-                <button type="submit" class="store-btn store-btn-primary">
+                <button type="submit" class="store-btn store-btn-primary" @disabled($totalExceedsMaximum)>
                     Proceed to Checkout
                 </button>
 

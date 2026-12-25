@@ -18,7 +18,7 @@
     </div>
 
     @if (session('success'))
-        <div class="store-alert store-alert-success">
+        <div class="store-alert store-alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif

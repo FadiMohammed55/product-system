@@ -19,13 +19,13 @@
     </div>
 
     @if (session('success'))
-        <div class="store-alert store-alert-success">
+        <div class="store-alert store-alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
 
     @if (session('error'))
-        <div class="store-alert store-alert-danger">
+        <div class="store-alert store-alert-danger" role="alert">
             {{ session('error') }}
         </div>
     @endif
@@ -46,7 +46,7 @@
         <div class="filter-group">
             <label for="search">Search Products</label>
             <input type="text" name="search" id="search" value="{{ request('search') }}"
-                placeholder="Search by product name...">
+                maxlength="100" placeholder="Search by product name...">
         </div>
 
         <div class="filter-group">
@@ -74,7 +74,7 @@
         </div>
 
         <div class="filter-group">
-            <label for="sort">Sort By Price</label>
+            <label for="sort">Sort By Price ({{ $baseCurrency }} equivalent)</label>
             <select name="sort" id="sort">
                 <option value="">Default</option>
                 <option value="price_asc" @selected(request('sort') === 'price_asc')>

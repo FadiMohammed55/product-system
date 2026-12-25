@@ -28,13 +28,13 @@
             </div>
 
             @if (session('success'))
-                <div class="auth-success">
+                <div class="auth-success" role="status">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="auth-error">
+                <div class="auth-error" role="alert">
                     {{ $errors->first() }}
                 </div>
             @endif
@@ -48,7 +48,7 @@
                     <label for="email">Email</label>
 
                     <input type="email" name="email" id="email" value="{{ old('email') }}"
-                        placeholder="Enter your email" autocomplete="email" required>
+                        placeholder="Enter your email" autocomplete="email" maxlength="255" required>
 
                 </div>
 

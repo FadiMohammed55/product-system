@@ -277,4 +277,70 @@ class StoreFrontProductTest extends TestCase
 
         $response->assertSee('The selected sort is invalid.');
     }
+
+    public function test_products_are_sorted_by_base_currency_value_across_currencies(): void
+    {
+        Product::factory()->create([
+            'name' => 'Euro Product',
+            'price' => '100.00',
+            'currency' => 'EUR',
+        ]);
+
+        Product::factory()->create([
+            'name' => 'Dollar Product',
+            'price' => '110.00',
+            'currency' => 'USD',
+        ]);
+
+        $ascending = $this->actingAsCustomer()
+            ->get(route('products.index', ['sort' => 'price_asc']));
+
+        $ascending->assertOk();
+        $ascending->assertSeeInOrder([
+            'Dollar Product',
+            'Euro Product',
+        ]);
+
+        $descending = $this->actingAsCustomer()
+            ->get(route('products.index', ['sort' => 'price_desc']));
+
+        $descending->assertOk();
+        $descending->assertSeeInOrder([
+            'Euro Product',
+            'Dollar Product',
+        ]);
+    }
+
+    public function test_products_with_unsupported_currencies_are_not_shown_in_the_storefront(): void
+    {
+        Product::factory()->create([
+            'name' => 'Legacy GBP Product',
+            'currency' => 'GBP',
+        ]);
+
+        Product::factory()->create([
+            'name' => 'Supported USD Product',
+            'currency' => 'USD',
+        ]);
+
+        $response = $this->actingAsCustomer()
+            ->get(route('products.index'));
+
+        $response->assertOk();
+        $response->assertSee('Supported USD Product');
+        $response->assertDontSee('Legacy GBP Product');
+        $response->assertViewHas('currencies', array_keys(config('currency.rates')));
+    }
+
+
+    public function test_storefront_product_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        Product::factory()->create();
+
+        $response = $this->actingAsCustomer()
+            ->get(route('products.index', ['page' => 999]));
+
+        $response->assertRedirect(route('products.index', ['page' => 1]));
+    }
+
 }

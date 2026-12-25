@@ -14,6 +14,8 @@
 
     --auth-blue: #248cff;
     --auth-blue-hover: #1479e8;
+    --auth-button-bg: #1d4ed8;
+    --auth-button-hover: #1e40af;
 
     --auth-error-bg: rgba(239, 68, 68, 0.1);
     --auth-error-border: rgba(239, 68, 68, 0.3);
@@ -40,6 +42,7 @@
         ),
         var(--auth-bg);
     color: var(--auth-text);
+    color-scheme: dark;
     font-family: "Instrument Sans", "Segoe UI", Arial, sans-serif;
     box-sizing: border-box;
 }
@@ -81,7 +84,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 14px;
-    background: var(--auth-blue);
+    background: var(--auth-button-bg);
     color: #ffffff;
     font-size: 17px;
     font-weight: 700;
@@ -171,7 +174,7 @@
 }
 
 .form-group input::placeholder {
-    color: #5f6b7d;
+    color: var(--auth-muted);
 }
 
 .form-group input:focus {
@@ -189,7 +192,7 @@
     padding: 13px 16px;
     border: none;
     border-radius: 8px;
-    background: var(--auth-blue);
+    background: var(--auth-button-bg);
     color: #ffffff;
     font-size: 14px;
     font-weight: 600;
@@ -201,7 +204,7 @@
 }
 
 .auth-button:hover {
-    background: var(--auth-blue-hover);
+    background: var(--auth-button-hover);
     box-shadow: 0 8px 20px rgba(36, 140, 255, 0.2);
 }
 
@@ -255,5 +258,16 @@
     }
     .auth-brand h1 {
         font-size: 22px;
+    }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

@@ -6,28 +6,34 @@ use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
 
 class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        // Get available currencies from the database.
-        $currencies = Product::query()
-            ->select('currency')
-            ->distinct()
-            ->orderBy('currency')
-            ->pluck('currency');
+        // Only expose currencies supported by the conversion service.
+        $currencies = array_keys(config('currency.rates'));
 
         // Validate search and filter inputs.
-        $validated = $request->validate([
+        $validator = Validator::make($request->query(), [
             'search' => ['nullable', 'string', 'max:100'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'currency' => ['nullable', 'string', Rule::in($currencies->all())],
+            'currency' => ['nullable', 'string', Rule::in($currencies)],
             'sort' => ['nullable', Rule::in(['price_asc', 'price_desc'])],
         ]);
 
+        if ($validator->fails()) {
+            return redirect()
+                ->route('products.index')
+                ->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+
         // Start building the products query.
-        $query = Product::with('category');
+        $query = Product::with('category')
+            ->whereIn('currency', $currencies);
 
         // Search by product name.
         if (!empty($validated['search'])) {
@@ -44,11 +50,26 @@ class ProductController extends Controller
             $query->where('currency', $validated['currency']);
         }
 
-        // Sort products by price.
-        if (($validated['sort'] ?? null) === 'price_asc') {
-            $query->orderBy('price', 'asc');
-        } elseif (($validated['sort'] ?? null) === 'price_desc') {
-            $query->orderBy('price', 'desc');
+        // Compare products using their value in the configured base currency.
+        $sort = $validated['sort'] ?? null;
+
+        if (in_array($sort, ['price_asc', 'price_desc'], true)) {
+            $rateCases = [];
+            $rateBindings = [];
+
+            foreach (config('currency.rates') as $currency => $rate) {
+                $rateCases[] = 'WHEN ? THEN ?';
+                $rateBindings[] = $currency;
+                $rateBindings[] = $rate;
+            }
+
+            $rateExpression = 'CASE currency ' . implode(' ', $rateCases) . ' ELSE 0 END';
+            $direction = $sort === 'price_asc' ? 'ASC' : 'DESC';
+
+            $query->orderByRaw(
+                "price * {$rateExpression} {$direction}",
+                $rateBindings
+            );
         } else {
             $query->latest();
         }
@@ -56,13 +77,19 @@ class ProductController extends Controller
         // Paginate products.
         $products = $query->paginate(12)->withQueryString();
 
+        if ($products->isEmpty() && $products->total() > 0) {
+            return redirect()->to($products->url($products->lastPage()));
+        }
+
         // Get categories for the filter dropdown.
         $categories = Category::orderBy('name')->get();
+        $baseCurrency = config('currency.base');
 
         return view('products.index', compact(
             'products',
             'categories',
-            'currencies'
+            'currencies',
+            'baseCurrency'
         ));
     }
 }

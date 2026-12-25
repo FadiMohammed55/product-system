@@ -18,7 +18,7 @@
 
     @if (session('success'))
 
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
 
@@ -76,7 +76,7 @@
                                 <td>
                                     <div class="customer-cell">
                                         <div class="customer-avatar">
-                                            {{ strtoupper(substr($order->user->name, 0, 1)) }}
+                                            {{ $order->user->initial }}
                                         </div>
                                         <div class="customer-info">
                                             <strong>{{ $order->user->name }}</strong>

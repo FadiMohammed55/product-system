@@ -466,4 +466,34 @@ class CategoryTest extends TestCase
             ->where('id', $category->id)
             ->delete();
     }
+
+    public function test_category_search_rejects_array_input_without_throwing_an_exception(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.categories.index', [
+                'search' => ['invalid'],
+            ]));
+
+        $response->assertSessionHasErrors('search');
+    }
+
+
+    public function test_admin_category_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        Category::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.categories.index', ['page' => 999]));
+
+        $response->assertRedirect(route('admin.categories.index', ['page' => 1]));
+    }
+
 }

@@ -28,7 +28,7 @@
             </div>
 
             @if ($errors->any())
-                <div class="auth-error">
+                <div class="auth-error" role="alert">
                     {{ $errors->first() }}
                 </div>
             @endif
@@ -42,7 +42,7 @@
                     <label for="name">Name</label>
 
                     <input type="text" name="name" id="name" value="{{ old('name') }}" placeholder="Enter your name"
-                        autocomplete="name" required>
+                        autocomplete="name" maxlength="255" required
 
                 </div>
 
@@ -51,7 +51,7 @@
                     <label for="email">Email</label>
 
                     <input type="email" name="email" id="email" value="{{ old('email') }}"
-                        placeholder="Enter your email" autocomplete="email" required>
+                        placeholder="Enter your email" autocomplete="email" maxlength="255" required
 
                 </div>
 
@@ -60,7 +60,7 @@
                     <label for="password">Password</label>
 
                     <input type="password" name="password" id="password" placeholder="Create a password"
-                        autocomplete="new-password" required>
+                        autocomplete="new-password" maxlength="72" required
 
                 </div>
 
@@ -69,7 +69,7 @@
                     <label for="password_confirmation">Confirm Password</label>
 
                     <input type="password" name="password_confirmation" id="password_confirmation"
-                        placeholder="Confirm your password" autocomplete="new-password" required>
+                        placeholder="Confirm your password" autocomplete="new-password" maxlength="72" required
 
                 </div>
 

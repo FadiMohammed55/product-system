@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 use RuntimeException;
@@ -19,45 +20,48 @@ class AdminProductController extends Controller
 
         $currencies = array_keys(config('currency.rates'));
 
+        $validator = Validator::make($request->query(), [
+            'search' => ['nullable', 'string', 'max:100'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'currency' => ['nullable', 'string', Rule::in($currencies)],
+            'stock' => ['nullable', Rule::in(['out', 'low', 'in'])],
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->route('admin.products.index')
+                ->withErrors($validator);
+        }
+
+        $filters = $validator->validated();
+
         $products = Product::with('category')
-            // Search by product name
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = trim($request->input('search'));
+            ->when(!empty($filters['search']), function ($query) use ($filters) {
+                $search = trim($filters['search']);
                 $query->where('name', 'like', "%{$search}%");
             })
-            // Filter by category
-            ->when(
-                $request->filled('category_id') &&
-                Category::whereKey($request->input('category_id'))->exists(),
-                function ($query) use ($request) {
-                    $query->where('category_id', $request->input('category_id'));
-                }
-            )
-            // Filter by currency
-            ->when(
-                in_array($request->input('currency'), $currencies, true),
-                function ($query) use ($request) {
-                    $query->where('currency', $request->input('currency'));
-                }
-            )
-            // Filter by stock status
-            ->when(
-                in_array($request->input('stock'), ['out', 'low', 'in'], true),
-                function ($query) use ($request) {
-                    if ($request->input('stock') === 'out') {
-                        $query->where('stock', 0);
-                    }
-                    if ($request->input('stock') === 'low') {
-                        $query->whereBetween('stock', [1, 5]);
-                    }
-                    if ($request->input('stock') === 'in') {
-                        $query->where('stock', '>', 5);
-                    }
-                }
-            )
+            ->when(!empty($filters['category_id']), function ($query) use ($filters) {
+                $query->where('category_id', $filters['category_id']);
+            })
+            ->when(!empty($filters['currency']), function ($query) use ($filters) {
+                $query->where('currency', $filters['currency']);
+            })
+            ->when(($filters['stock'] ?? null) === 'out', function ($query) {
+                $query->where('stock', 0);
+            })
+            ->when(($filters['stock'] ?? null) === 'low', function ($query) {
+                $query->whereBetween('stock', [1, 5]);
+            })
+            ->when(($filters['stock'] ?? null) === 'in', function ($query) {
+                $query->where('stock', '>', 5);
+            })
             ->latest()
             ->paginate(15)
             ->withQueryString();
+
+        if ($products->isEmpty() && $products->total() > 0) {
+            return redirect()->to($products->url($products->lastPage()));
+        }
 
         return view('admin.products.index', compact('products', 'categories', 'currencies'));
     }
@@ -86,7 +90,7 @@ class AdminProductController extends Controller
                 'size:3',
                 Rule::in(array_keys(config('currency.rates'))),
             ],
-            'rating' => 'required|numeric|min:0|max:5',
+            'rating' => ['required', 'numeric', 'min:0', 'max:5', 'decimal:0,1'],
             'category_id' => 'required|exists:categories,id',
             'image' => 'nullable|image|max:2048',
             'stock' => [
@@ -160,7 +164,7 @@ class AdminProductController extends Controller
                 'size:3',
                 Rule::in(array_keys(config('currency.rates'))),
             ],
-            'rating' => 'required|numeric|min:0|max:5',
+            'rating' => ['required', 'numeric', 'min:0', 'max:5', 'decimal:0,1'],
             'category_id' => 'required|exists:categories,id',
             'image' => 'nullable|image|max:2048',
             'stock' => [

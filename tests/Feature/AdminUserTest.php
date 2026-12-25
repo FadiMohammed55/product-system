@@ -452,4 +452,106 @@ class AdminUserTest extends TestCase
             'Unable to update user. Please try again.'
         );
     }
+
+    public function test_user_filters_reject_malformed_query_values(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.users.index', [
+                'search' => ['invalid'],
+                'role' => ['admin'],
+            ]));
+
+        $response->assertSessionHasErrors([
+            'search',
+            'role',
+        ]);
+    }
+
+    public function test_admin_cannot_promote_customer_without_setting_a_strong_password(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->put(route('admin.users.update', $customer), [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'role' => 'admin',
+                'password' => '',
+                'password_confirmation' => '',
+            ]);
+
+        $response->assertSessionHasErrors('password');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $customer->id,
+            'role' => 'customer',
+        ]);
+    }
+
+    public function test_admin_cannot_set_password_longer_than_bcrypt_byte_limit(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+            'password' => 'OldPassword123!',
+        ]);
+
+        $longPassword = str_repeat('a', 73);
+
+        $response = $this->actingAs($admin)
+            ->put(route('admin.users.update', $customer), [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'role' => 'customer',
+                'password' => $longPassword,
+                'password_confirmation' => $longPassword,
+            ]);
+
+        $response->assertSessionHasErrors('password');
+
+        $this->assertTrue(
+            \Illuminate\Support\Facades\Hash::check('OldPassword123!', $customer->fresh()->password)
+        );
+    }
+
+
+    public function test_user_initial_supports_multibyte_names(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'محمد',
+        ]);
+
+        $this->assertSame('م', $user->initial);
+    }
+
+
+    public function test_admin_user_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.users.index', ['page' => 999]));
+
+        $response->assertRedirect(route('admin.users.index', ['page' => 1]));
+    }
+
 }

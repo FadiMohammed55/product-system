@@ -28,7 +28,7 @@
 
             </a>
 
-            <nav class="sidebar-nav">
+            <nav class="sidebar-nav" aria-label="Primary navigation">
 
                 <p class="customer-nav-title">STORE</p>
 
@@ -55,7 +55,7 @@
                 <div class="customer-user">
 
                     <div class="customer-user-avatar">
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                        {{ auth()->user()->initial }}
                     </div>
 
                     <div class="customer-user-info">
@@ -108,33 +108,6 @@
 
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-
-            const sidebar = document.querySelector('.customer-layout .sidebar');
-            const overlay = document.querySelector('.customer-sidebar-overlay');
-            const toggleButton = document.querySelector('.customer-sidebar-toggle');
-
-            if (!sidebar || !overlay || !toggleButton) {
-                return;
-            }
-
-            const closeSidebar = () => {
-                sidebar.classList.remove('open');
-                overlay.classList.remove('show');
-                toggleButton.setAttribute('aria-expanded', 'false')
-            };
-
-            toggleButton.addEventListener('click', () => {
-                const isOpen = sidebar.classList.toggle('open');
-
-                overlay.classList.toggle('show', isOpen);
-                toggleButton.setAttribute('aria-expanded', String(isOpen));
-            });
-
-            overlay.addEventListener('click', closeSidebar);
-        });
-    </script>
 
 </body>
 

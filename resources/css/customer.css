@@ -32,13 +32,13 @@
     --store-overlay: rgba(15, 23, 42, 0.04);
 
     /* Status */
-    --store-success: #16a34a;
+    --store-success: #15803d;
     --store-success-soft: #ecfdf3;
 
-    --store-warning: #d97706;
+    --store-warning: #b45309;
     --store-warning-soft: #fffbeb;
 
-    --store-danger: #dc2626;
+    --store-danger: #b91c1c;
     --store-danger-soft: #fef2f2;
 
     /* Layout */
@@ -196,7 +196,7 @@ img {
 
 .customer-nav-title {
     margin: 8px 12px 10px;
-    color: #9ca3af;
+    color: var(--store-text-muted);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -364,8 +364,15 @@ img {
 }
 
 .customer-welcome {
+    min-width: 0;
     display: flex;
     flex-direction: column;
+}
+
+.customer-welcome strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .customer-welcome strong {
@@ -1191,9 +1198,11 @@ img {
 ==============================*/
 @media (max-width: 900px) {
     .customer-layout .sidebar {
+        visibility: hidden;
         transform: translateX(-100%);
     }
     .customer-layout .sidebar.open {
+        visibility: visible;
         transform: translateX(0);
     }
     .customer-layout .main-content {
@@ -1445,5 +1454,25 @@ img {
 
     .product-pagination nav > div:last-child {
         gap: 3px;
+    }
+}
+
+
+.customer-layout {
+    color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
     }
 }

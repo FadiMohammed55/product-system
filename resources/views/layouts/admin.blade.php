@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Admin Dashboard') - Product System</title>
-    @vite(['resources/css/admin.css'])
+    @vite(['resources/css/admin.css', 'resources/js/app.js'])
     @fonts
 </head>
 
@@ -31,7 +31,7 @@
 
             </div>
 
-            <nav class="sidebar-nav">
+            <nav class="sidebar-nav" aria-label="Primary navigation">
 
                 <p class="nav-section-title">
                     MAIN MENU
@@ -74,7 +74,7 @@
                 <div class="admin-profile">
 
                     <div class="profile-avatar">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                        {{ Auth::user()->initial }}
                     </div>
 
                     <div class="profile-info">
@@ -110,7 +110,7 @@
                     </button>
 
                     <div class="page-heading">
-                        <h1>@yield('page-title', 'Dashboard')</h1>
+                        <p class="page-heading-title">@yield('page-title', 'Dashboard')</p>
                         <p class="topbar-subtitle">Manage Your Store</p>
                     </div>
 
@@ -119,7 +119,7 @@
                 <div class="topbar-user">
 
                     <div class="topbar-avatar">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                        {{ Auth::user()->initial }}
                     </div>
 
                     <div class="topbar-user-details">
@@ -141,39 +141,6 @@
 
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-
-            const sidebar = document.querySelector('.sidebar');
-            const toggleButton = document.querySelector('.sidebar-toggle');
-            const overlay = document.querySelector('.sidebar-overlay');
-
-            if (!sidebar || !toggleButton || !overlay) {
-                return;
-            }
-
-            const closeSidebar = () => {
-                sidebar.classList.remove('open');
-                overlay.classList.remove('show');
-                toggleButton.setAttribute('aria-expanded', 'false');
-            };
-
-            toggleButton.addEventListener('click', () => {
-                const isOpen = sidebar.classList.toggle('open');
-                overlay.classList.toggle('show', isOpen);
-                toggleButton.setAttribute('aria-expanded', String(isOpen));
-            });
-
-            overlay.addEventListener('click', closeSidebar);
-
-            window.addEventListener('resize', () => {
-                if (window.innerWidth > 900) {
-                    closeSidebar();
-                }
-            });
-
-        });
-    </script>
 
 </body>
 

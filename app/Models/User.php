@@ -31,6 +31,14 @@ class User extends Authenticatable
         ];
     }
 
+    public function getInitialAttribute(): string
+    {
+        return mb_strtoupper(
+            mb_substr($this->name, 0, 1, 'UTF-8'),
+            'UTF-8'
+        );
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

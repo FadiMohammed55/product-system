@@ -10,9 +10,12 @@ class OrderController extends Controller
     {
         $orders = $request->user()
             ->orders()
-            ->with('user')
             ->latest()
             ->paginate(10);
+
+        if ($orders->isEmpty() && $orders->total() > 0) {
+            return redirect()->to($orders->url($orders->lastPage()));
+        }
 
         return view('orders.index', compact('orders'));
     }

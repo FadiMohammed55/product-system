@@ -12,11 +12,16 @@ use RuntimeException;
 
 class AdminOrderController extends Controller
 {
+    private const MAX_PRODUCT_STOCK = 4_294_967_295;
     public function index()
     {
         $orders = Order::with('user')
             ->latest()
             ->paginate(10);
+
+        if ($orders->isEmpty() && $orders->total() > 0) {
+            return redirect()->to($orders->url($orders->lastPage()));
+        }
 
         return view('admin.orders.index', compact('orders'));
     }
@@ -96,6 +101,12 @@ class AdminOrderController extends Controller
                         ->first();
 
                     if ($product) {
+                        if ($product->stock > self::MAX_PRODUCT_STOCK - $item->quantity) {
+                            throw ValidationException::withMessages([
+                                'status' => 'Cannot cancel this order because restoring stock would exceed the product stock limit.',
+                            ]);
+                        }
+
                         $product->increment('stock', $item->quantity);
                     }
                 }
