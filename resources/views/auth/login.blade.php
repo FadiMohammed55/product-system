@@ -57,7 +57,7 @@
                     <label for="password">Password</label>
 
                     <input type="password" name="password" id="password" placeholder="Enter your password"
-                        autocomplete="current-password" required>
+                        autocomplete="current-password" maxlength="72" required>
 
                 </div>
 
