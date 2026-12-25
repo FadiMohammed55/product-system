@@ -188,4 +188,31 @@ class AuthenticationTest extends TestCase
         $this->assertStringContainsString("object-src 'none'", $policy);
     }
 
+
+    public function test_login_rejects_passwords_longer_than_bcrypt_byte_limit(): void
+    {
+        $password = str_repeat('a', 72);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'password' => $password,
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => $password . 'x',
+        ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertGuest();
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => $password,
+        ]);
+
+        $response->assertRedirect(route('products.index'));
+        $this->assertAuthenticatedAs($user);
+    }
+
 }
