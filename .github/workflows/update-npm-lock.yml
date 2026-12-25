@@ -1,0 +1,45 @@
+name: Temporary NPM Dependency Security Update
+
+on:
+  push:
+    branches:
+      - audit/production-readiness-fixes
+
+permissions:
+  contents: write
+
+jobs:
+  update-npm-lock:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked NPM dependencies
+        run: npm ci
+
+      - name: Update compatible NPM dependencies
+        run: npm audit fix --no-fund --no-progress
+
+      - name: Verify NPM advisories
+        run: npm audit --audit-level=high
+
+      - name: Commit updated lock file
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Update NPM dependencies to patched releases"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
