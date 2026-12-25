@@ -60,7 +60,15 @@ class AuthController extends Controller
     {
         $credentials = $request->validate([
             'email' => 'required|email|max:255',
-            'password' => 'required|string',
+            'password' => [
+                'required',
+                'string',
+                function ($attribute, $value, $fail) {
+                    if (is_string($value) && strlen($value) > 72) {
+                        $fail('The password may not exceed 72 bytes.');
+                    }
+                },
+            ],
         ]);
 
         $credentials['email'] = strtolower(trim($credentials['email']));
