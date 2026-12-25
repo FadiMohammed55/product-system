@@ -662,4 +662,90 @@ class OrderTest extends TestCase
         ]);
     }
 
+
+    public function test_admin_cannot_cancel_order_when_restoring_stock_would_overflow(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'stock' => 4_294_967_295,
+        ]);
+
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'total' => '10.00',
+            'currency' => 'USD',
+            'status' => 'pending',
+        ]);
+
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'price' => '10.00',
+            'currency' => 'USD',
+            'converted_price' => '10.00',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch(route('admin.orders.status', $order), [
+                'status' => 'cancelled',
+            ]);
+
+        $response->assertSessionHasErrors('status');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 4_294_967_295,
+        ]);
+    }
+
+
+    public function test_customer_order_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        Order::factory()->create([
+            'user_id' => $customer->id,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->get(route('orders.index', ['page' => 999]));
+
+        $response->assertRedirect(route('orders.index', ['page' => 1]));
+    }
+
+    public function test_admin_order_list_redirects_to_last_page_when_page_is_out_of_range(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        Order::factory()->create([
+            'user_id' => $customer->id,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.orders.index', ['page' => 999]));
+
+        $response->assertRedirect(route('admin.orders.index', ['page' => 1]));
+    }
+
 }

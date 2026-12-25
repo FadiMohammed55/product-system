@@ -23,7 +23,7 @@
 
     @if (session('success'))
 
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
 
@@ -31,10 +31,20 @@
 
     @if (session('error'))
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
             {{ session('error') }}
         </div>
 
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
     @endif
 
     <div class="table-card product-filters-card">
@@ -45,7 +55,7 @@
 
                 <label for="search">Search product</label>
                 <input type="search" name="search" id="search" value="{{ request('search') }}"
-                    placeholder="Enter product name...">
+                    maxlength="100" placeholder="Enter product name...">
 
             </div>
 
@@ -209,7 +219,7 @@
                                         </a>
                                         <form action="{{ route('admin.products.destroy', ['product' => $product->id]) }}"
                                             method="post"
-                                            onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                            data-confirm="Are you sure you want to delete this product?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger">

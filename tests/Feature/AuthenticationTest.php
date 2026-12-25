@@ -160,4 +160,59 @@ class AuthenticationTest extends TestCase
             'camera=(), microphone=(), geolocation=()'
         );
     }
+
+    public function test_login_rejects_array_email_input_without_rate_limiter_error(): void
+    {
+        $response = $this->post('/login', [
+            'email' => ['invalid@example.com'],
+            'password' => 'password123',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+    }
+
+
+    public function test_production_responses_include_a_restrictive_content_security_policy(): void
+    {
+        config(['app.env' => 'production']);
+
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Security-Policy');
+
+        $policy = $response->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("script-src 'self'", $policy);
+        $this->assertStringContainsString("style-src 'self'", $policy);
+        $this->assertStringContainsString("object-src 'none'", $policy);
+    }
+
+
+    public function test_login_rejects_passwords_longer_than_bcrypt_byte_limit(): void
+    {
+        $password = str_repeat('a', 72);
+
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'password' => $password,
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => $password . 'x',
+        ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertGuest();
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => $password,
+        ]);
+
+        $response->assertRedirect(route('products.index'));
+        $this->assertAuthenticatedAs($user);
+    }
+
 }

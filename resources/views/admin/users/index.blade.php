@@ -17,14 +17,24 @@
     </div>
 
     @if (session('success'))
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
 
     @if (session('error'))
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
             {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -39,7 +49,7 @@
                     <label for="search">Search</label>
 
                     <input type="text" name="search" id="search" value="{{ request('search') }}"
-                        placeholder="Name or Email">
+                        maxlength="100" placeholder="Name or Email">
 
                 </div>
 
@@ -97,7 +107,7 @@
                                 <td>
                                     <div class="customer-cell">
                                         <div class="customer-avatar">
-                                            {{ strtoupper(substr($user->name, 0, 1)) }}
+                                            {{ $user->initial }}
                                         </div>
                                         <div class="customer-info">
                                             <strong>{{ $user->name }}</strong>
@@ -126,7 +136,7 @@
                                         </a>
                                         @if (!auth()->user()->is($user))
                                             <form action="{{ route('admin.users.destroy', $user) }}" method="post"
-                                                onsubmit="return confirm('Delete this user? This action cannot be undone');">
+                                                data-confirm="Delete this user? This action cannot be undone.">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger">

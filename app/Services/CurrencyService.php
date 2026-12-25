@@ -6,6 +6,8 @@ use InvalidArgumentException;
 
 class CurrencyService
 {
+    /** Maximum order total supported by the DECIMAL(15, 2) orders.total column. */
+    public const MAX_ORDER_TOTAL_MINOR_UNITS = 999_999_999_999_999;
     /**
      * Convert an amount to the base currency.
      *

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Services\CurrencyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -619,4 +620,38 @@ class CartTest extends TestCase
             $product->id => 1,
         ]);
     }
+
+    public function test_cart_disables_checkout_when_total_exceeds_supported_limit(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => '1.00',
+            'currency' => 'USD',
+            'stock' => 2,
+        ]);
+
+        $currencyService = \Mockery::mock(CurrencyService::class);
+        $currencyService->shouldReceive('convertToBaseMinorUnits')
+            ->once()
+            ->andReturn(CurrencyService::MAX_ORDER_TOTAL_MINOR_UNITS);
+        $currencyService->shouldReceive('baseCurrency')
+            ->once()
+            ->andReturn('USD');
+
+        $this->app->instance(CurrencyService::class, $currencyService);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [$product->id => 2],
+            ])
+            ->get(route('cart.index'));
+
+        $response->assertOk();
+        $response->assertViewHas('totalExceedsMaximum', true);
+        $response->assertViewHas('total', null);
+    }
+
 }

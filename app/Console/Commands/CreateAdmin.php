@@ -26,7 +26,12 @@ class CreateAdmin extends Command
         $name = trim($this->ask('Admin Name') ?? '');
         $email = strtolower(trim($this->ask('Admin Email') ?? ''));
 
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (
+            $name === '' ||
+            mb_strlen($name, 'UTF-8') > 255 ||
+            strlen($email) > 255 ||
+            !filter_var($email, FILTER_VALIDATE_EMAIL)
+        ) {
             $this->error('Please enter a valid name and email address.');
 
             return self::FAILURE;
@@ -40,8 +45,8 @@ class CreateAdmin extends Command
 
         $password = $this->secret('Admin Password');
 
-        if (empty($password) || strlen($password) < 12) {
-            $this->error('The password must be at least 12 characters long.');
+        if (empty($password) || strlen($password) < 12 || strlen($password) > 72) {
+            $this->error('The password must be at least 12 characters and no more than 72 bytes.');
 
             return self::FAILURE;
         }

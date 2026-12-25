@@ -22,7 +22,7 @@
 
     @if ($errors->any())
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
 
             <strong>Please check the form</strong>
 
@@ -127,7 +127,7 @@
                     <label for="password">Password</label>
 
                     <input type="password" name="password" id="password"
-                        placeholder="Leave blank to keep the current password" minlength="8" autocomplete="new-password"
+                        placeholder="Leave blank to keep the current password unless promoting to admin" minlength="{{ $user->role === 'admin' ? 12 : 8 }}" maxlength="72" autocomplete="new-password"
                         class="@error('password') input-error @enderror">
 
                     <small class="field-help">
@@ -146,7 +146,7 @@
 
                     <label for="password_confirmation">Confirm New Password</label>
 
-                    <input type="password" name="password_confirmation" id="password_confirmation" minlength="8"
+                    <input type="password" name="password_confirmation" id="password_confirmation" minlength="{{ $user->role === 'admin' ? 12 : 8 }}" maxlength="72"
                         autocomplete="new-password">
 
                 </div>

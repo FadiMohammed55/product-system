@@ -974,4 +974,101 @@ class CheckoutTest extends TestCase
             $secondProduct->id => 3,
         ], session('cart'));
     }
+
+    public function test_checkout_saves_converted_prices_above_the_old_decimal_limit(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $product = Product::factory()->create([
+            'price' => '99999999.99',
+            'currency' => 'EUR',
+            'stock' => 1,
+        ]);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [$product->id => 1],
+            ])
+            ->post(route('checkout.store'));
+
+        $order = Order::query()->firstOrFail();
+
+        $response->assertRedirect(route('orders.show', $order));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'total' => '114999999.99',
+        ]);
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'converted_price' => '114999999.99',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 0,
+        ]);
+    }
+
+    public function test_checkout_rejects_totals_above_the_supported_order_limit(): void
+    {
+        $customer = User::factory()->create([
+            'role' => 'customer',
+        ]);
+
+        $firstProduct = Product::factory()->create([
+            'price' => '1.00',
+            'currency' => 'USD',
+            'stock' => 1,
+        ]);
+
+        $secondProduct = Product::factory()->create([
+            'price' => '1.00',
+            'currency' => 'USD',
+            'stock' => 1,
+        ]);
+
+        $currencyService = \Mockery::mock(CurrencyService::class);
+        $currencyService->shouldReceive('rate')
+            ->twice()
+            ->with('USD')
+            ->andReturn(1.0);
+        $currencyService->shouldReceive('convertToBaseMinorUnits')
+            ->twice()
+            ->andReturn(600_000_000_000_000);
+
+        $this->app->instance(CurrencyService::class, $currencyService);
+
+        $response = $this->actingAs($customer)
+            ->withSession([
+                'cart' => [
+                    $firstProduct->id => 1,
+                    $secondProduct->id => 1,
+                ],
+            ])
+            ->post(route('checkout.store'));
+
+        $response->assertRedirect(route('cart.index'));
+        $response->assertSessionHas(
+            'error',
+            'The order total exceeds the maximum supported amount.'
+        );
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $firstProduct->id,
+            'stock' => 1,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $secondProduct->id,
+            'stock' => 1,
+        ]);
+    }
+
 }

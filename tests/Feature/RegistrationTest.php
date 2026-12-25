@@ -164,4 +164,23 @@ class RegistrationTest extends TestCase
 
         $this->assertDatabaseCount('users', 1);
     }
+
+    public function test_registration_rejects_passwords_longer_than_bcrypt_byte_limit(): void
+    {
+        $password = str_repeat('a', 73);
+
+        $response = $this->post('/register', [
+            'name' => 'Long Password User',
+            'email' => 'long-password@example.com',
+            'password' => $password,
+            'password_confirmation' => $password,
+        ]);
+
+        $response->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'long-password@example.com',
+        ]);
+    }
+
 }

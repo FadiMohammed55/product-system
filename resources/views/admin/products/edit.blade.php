@@ -22,7 +22,7 @@
 
     @if ($errors->any())
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
 
             <strong>Please check the form</strong>
 
@@ -61,7 +61,7 @@
                     <label for="name">Product Name</label>
 
                     <input type="text" name="name" id="name" value="{{ old('name', $product->name) }}"
-                        placeholder="Enter product name" required class="@error('name') input-error @enderror">
+                        placeholder="Enter product name" required maxlength="255" class="@error('name') input-error @enderror">
 
                     @error('name')
                         <p class="field-error">{{ $message }}</p>
@@ -98,7 +98,7 @@
 
                         <label for="price">Price</label>
 
-                        <input type="number" name="price" id="price" step="0.01" min="0"
+                        <input type="number" name="price" id="price" step="0.01" min="0" max="99999999.99"
                             value="{{ old('price', $product->price) }}" placeholder="0.00" required
                             class="@error('price') input-error @enderror">
 
@@ -130,7 +130,7 @@
 
                         <label for="stock">Stock</label>
 
-                        <input type="number" name="stock" id="stock" min="0" value="{{ old('stock', $product->stock) }}"
+                        <input type="number" name="stock" id="stock" min="0" max="4294967295" value="{{ old('stock', $product->stock) }}"
                             placeholder="0" required class="@error('stock') input-error @enderror">
 
                         <small class="field-help">
@@ -149,7 +149,7 @@
 
                     <label for="rating">Rating</label>
 
-                    <input type="number" name="rating" id="rating" min="0" max="5" step="0.1"
+                    <input type="number" name="rating" id="rating" min="0" max="5" step="0.1" required
                         value="{{ old('rating', $product->rating) }}" placeholder="0.0"
                         class="@error('rating') input-error @enderror">
 

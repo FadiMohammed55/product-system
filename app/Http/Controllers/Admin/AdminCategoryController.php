@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -13,15 +14,31 @@ class AdminCategoryController extends Controller
 {
     public function index(Request $request)
     {
+        $validator = Validator::make($request->query(), [
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->route('admin.categories.index')
+                ->withErrors($validator);
+        }
+
+        $filters = $validator->validated();
+
         $categories = Category::withCount('products')
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = trim($request->input('search'));
+            ->when(!empty($filters['search']), function ($query) use ($filters) {
+                $search = trim($filters['search']);
 
                 $query->where('name', 'like', '%' . $search . '%');
             })
             ->orderBy('id', 'desc')
             ->paginate(10)
             ->withQueryString();
+
+        if ($categories->isEmpty() && $categories->total() > 0) {
+            return redirect()->to($categories->url($categories->lastPage()));
+        }
 
         return view('admin.categories.index', compact('categories'));
     }

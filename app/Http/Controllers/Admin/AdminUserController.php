@@ -8,32 +8,45 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class AdminUserController extends Controller
 {
     public function index(Request $request)
     {
+        $validator = Validator::make($request->query(), [
+            'search' => ['nullable', 'string', 'max:100'],
+            'role' => ['nullable', Rule::in(['admin', 'customer'])],
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->route('admin.users.index')
+                ->withErrors($validator);
+        }
+
+        $filters = $validator->validated();
+
         $users = User::query()
             ->withCount('orders')
-            ->when($request->filled('search'), function ($query) use ($request) {
-
-                $search = $request->string('search')->trim();
+            ->when(!empty($filters['search']), function ($query) use ($filters) {
+                $search = trim($filters['search']);
 
                 $query->where(function ($query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
-            ->when(
-                $request->filled('role') &&
-                in_array($request->role, ['admin', 'customer'], true),
-                function ($query) use ($request) {
-                    $query->where('role', $request->role);
-                }
-            )
+            ->when(!empty($filters['role']), function ($query) use ($filters) {
+                $query->where('role', $filters['role']);
+            })
             ->latest()
             ->paginate(15)
             ->withQueryString();
+
+        if ($users->isEmpty() && $users->total() > 0) {
+            return redirect()->to($users->url($users->lastPage()));
+        }
 
         return view('admin.users.index', compact('users'));
     }
@@ -60,6 +73,8 @@ class AdminUserController extends Controller
             ]);
         }
 
+        $passwordMinimum = $request->input('role') === 'admin' ? 12 : 8;
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => [
@@ -72,12 +87,34 @@ class AdminUserController extends Controller
                 'required',
                 Rule::in(['admin', 'customer']),
             ],
-            'password' => 'nullable|string|min:8|confirmed',
+            'password' => [
+                'nullable',
+                'string',
+                'min:' . $passwordMinimum,
+                function ($attribute, $value, $fail) {
+                    if (is_string($value) && strlen($value) > 72) {
+                        $fail('The password may not exceed 72 bytes.');
+                    }
+                },
+                'confirmed',
+            ],
         ]);
 
         // Prevent removing admin role from your own account.
         if ($user->is(Auth::user()) && $validated['role'] !== 'admin') {
             return back()->withInput()->withErrors(['role' => 'You cannot remove the administrator role from your own account.',]);
+        }
+
+        if (
+            $user->role !== 'admin' &&
+            $validated['role'] === 'admin' &&
+            blank($validated['password'] ?? null)
+        ) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'password' => 'Set a new administrator password of at least 12 characters before promoting this user.',
+                ]);
         }
 
         // Always keep at least one administrator.

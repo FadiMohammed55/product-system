@@ -851,4 +851,30 @@ class ProductTest extends TestCase
             Storage::disk('public')->exists($image)
         );
     }
+
+    public function test_admin_cannot_create_product_with_more_than_one_decimal_place_in_rating(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+
+        $category = Category::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->post('/admin/products', [
+                'name' => 'Invalid Rating Product',
+                'price' => '19.99',
+                'currency' => 'USD',
+                'rating' => '4.25',
+                'category_id' => $category->id,
+                'stock' => 5,
+            ]);
+
+        $response->assertSessionHasErrors('rating');
+
+        $this->assertDatabaseMissing('products', [
+            'name' => 'Invalid Rating Product',
+        ]);
+    }
+
 }
