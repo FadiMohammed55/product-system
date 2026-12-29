@@ -22,14 +22,24 @@
     </div>
 
     @if (session('success'))
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
 
     @if (session('error'))
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
             {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -45,8 +55,8 @@
 
             <form action="{{ route('admin.categories.index') }}" method="get" class="search-form">
 
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search categories..."
-                    aria-label="Search categories">
+                <input type="text" name="search" value="{{ request('search') }}" maxlength="100"
+                    placeholder="Search categories..." aria-label="Search categories">
 
                 <button type="submit" class="btn btn-primary">
                     Search
@@ -111,7 +121,8 @@
                                             Edit
                                         </a>
                                         <form action="{{ route('admin.categories.destroy', ['category' => $category->id]) }}"
-                                            method="post">
+                                            method="post"
+                                            data-confirm="Delete this category? Categories containing products cannot be deleted.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger">

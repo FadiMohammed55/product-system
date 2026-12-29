@@ -21,7 +21,7 @@
     </div>
 
     @if (session('success'))
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
@@ -192,7 +192,7 @@
 
         </div>
 
-        <form action="{{ route('admin.orders.status', ['order' => $order->id]) }}" method="post" class="order-status-form">
+        <form action="{{ route('admin.orders.status', ['order' => $order->id]) }}" method="post" class="order-status-form" data-confirm-cancel="Cancel this order and restore its available items to stock?">
 
             @csrf
             @method('PATCH')
@@ -201,7 +201,7 @@
 
                 <label for="status">Status</label>
 
-                <select name="status" id="status" class="form-control">
+                <select name="status" id="status" class="form-control" required>
                     <option value="pending" @selected($order->status === 'pending')>
                         Pending
                     </option>

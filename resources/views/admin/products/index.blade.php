@@ -23,7 +23,7 @@
 
     @if (session('success'))
 
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
 
@@ -31,10 +31,20 @@
 
     @if (session('error'))
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
             {{ session('error') }}
         </div>
 
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
     @endif
 
     <div class="table-card product-filters-card">
@@ -44,7 +54,7 @@
             <div class="filter-field">
 
                 <label for="search">Search product</label>
-                <input type="search" name="search" id="search" value="{{ request('search') }}"
+                <input type="search" name="search" id="search" value="{{ request('search') }}" maxlength="100"
                     placeholder="Enter product name...">
 
             </div>
@@ -156,8 +166,7 @@
                                 <td>
                                     <div class="product-cell">
                                         @if ($product->image_url)
-                                            <img src="{{ $product->image_url }}"
-                                                alt="{{ $product->name }}" class="product-image">
+                                            <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="product-image">
                                         @else
                                             <div class="product-placeholder" aria-hidden="true">
                                                 📦
@@ -208,8 +217,7 @@
                                             Edit
                                         </a>
                                         <form action="{{ route('admin.products.destroy', ['product' => $product->id]) }}"
-                                            method="post"
-                                            onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                            method="post" data-confirm="Are you sure you want to delete this product?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger">

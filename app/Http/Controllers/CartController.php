@@ -43,6 +43,7 @@ class CartController extends Controller
 
         $convertedPrices = [];
         $total = 0;
+        $totalExceedsMaximum = false;
         $hasUnsupportedCurrency = false;
 
         foreach ($products as $product) {
@@ -67,10 +68,16 @@ class CartController extends Controller
 
             $convertedPrices[$product->id] = $convertedPrice / 100;
 
-            $total += $convertedPrice * $quantity;
+            $lineTotal = $convertedPrice * $quantity;
+
+            if ($lineTotal > CurrencyService::MAX_ORDER_TOTAL_MINOR_UNITS - $total) {
+                $totalExceedsMaximum = true;
+            } elseif (!$totalExceedsMaximum) {
+                $total += $lineTotal;
+            }
         }
 
-        $total = $total / 100;
+        $total = $totalExceedsMaximum ? null : $total / 100;
 
         // Save the cleaned cart after removing unavailable products.
         $request->session()->put('cart', $cart);
@@ -106,6 +113,7 @@ class CartController extends Controller
             'cart',
             'convertedPrices',
             'total',
+            'totalExceedsMaximum',
             'baseCurrency'
         ));
     }

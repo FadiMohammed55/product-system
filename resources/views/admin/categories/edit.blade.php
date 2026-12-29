@@ -22,7 +22,7 @@
 
     @if ($errors->any())
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
 
             <strong>Please check the form</strong>
 

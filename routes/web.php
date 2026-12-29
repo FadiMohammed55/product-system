@@ -50,13 +50,17 @@ Route::middleware('customer')->group(function () {
 
     // Cart
     Route::get('/cart', [CartController::class, 'index'])
-        ->name('cart.index');
+        ->name('cart.index')
+        ->block(60, 10);
     Route::post('/cart/{product}', [CartController::class, 'store'])
-        ->name('cart.store');
+        ->name('cart.store')
+        ->block(60, 10);
     Route::patch('/cart/{product}', [CartController::class, 'update'])
-        ->name('cart.update');
+        ->name('cart.update')
+        ->block(60, 10);
     Route::delete('/cart/{product}', [CartController::class, 'destroy'])
-        ->name('cart.destroy');
+        ->name('cart.destroy')
+        ->block(60, 10);
 
     // Orders
     Route::get('/orders', [OrderController::class, 'index'])
@@ -66,7 +70,8 @@ Route::middleware('customer')->group(function () {
 
     // Checkout
     Route::post('/checkout', [CheckoutController::class, 'store'])
-        ->name('checkout.store');
+        ->name('checkout.store')
+        ->block(60, 10);
 });
 
 /*====================

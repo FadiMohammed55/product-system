@@ -29,7 +29,7 @@
     </div>
 
     @if (session('success'))
-        <div class="alert alert-success">
+        <div class="alert alert-success" role="status">
             {{ session('success') }}
         </div>
     @endif
@@ -50,7 +50,7 @@
             <div class="user-profile-card">
 
                 <div class="large-avatar">
-                    {{ strtoupper(substr($user->name, 0, 1)) }}
+                    {{ $user->initial }}
                 </div>
 
                 <div>

@@ -12,12 +12,12 @@
 
             <span class="dashboard-eyebrow">ADMIN OVERVIEW</span>
 
-            <h2>
+            <h1>
                 Welcome back, {{ Auth::user()->name }}
                 <span class="welcome-icon" aria-hidden="true">
                     👋
                 </span>
-            </h2>
+            </h1>
 
             <p>Here's what's happening with your store today</p>
 
@@ -324,7 +324,7 @@
                                     <td>
                                         <div class="customer-cell">
                                             <div class="customer-avatar">
-                                                {{ strtoupper(substr($order->user->name, 0, 1)) }}
+                                                {{ $order->user->initial }}
                                             </div>
                                             <span class="customer-name">
                                                 {{ $order->user->name }}

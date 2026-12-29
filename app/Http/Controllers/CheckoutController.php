@@ -26,11 +26,11 @@ class CheckoutController extends Controller
 
         if (!is_array($cart)) {
             return redirect()
-            ->route('cart.index')
-            ->with(
-                'error',
-                'Your cart contains invalid data. Please review your cart.'
-            );
+                ->route('cart.index')
+                ->with(
+                    'error',
+                    'Your cart contains invalid data. Please review your cart.'
+                );
         }
 
         $normalizedCart = $cartService->normalize($cart);
@@ -51,6 +51,7 @@ class CheckoutController extends Controller
 
                 // Retrieve and lock products to prevent concurrent stock changes.
                 $products = Product::whereIn('id', array_keys($cart))
+                    ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
 
@@ -111,7 +112,15 @@ class CheckoutController extends Controller
 
                     $convertedPrices[$product->id] = $convertedPrice;
 
-                    $total += $convertedPrice * $quantity;
+                    $lineTotal = $convertedPrice * $quantity;
+
+                    if ($lineTotal > CurrencyService::MAX_ORDER_TOTAL_MINOR_UNITS - $total) {
+                        throw new CheckoutException(
+                            'The order total exceeds the maximum supported amount.'
+                        );
+                    }
+
+                    $total += $lineTotal;
                 }
 
                 // Create the order using an exact decimal amount.

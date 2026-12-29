@@ -22,7 +22,7 @@
 
     @if ($errors->any())
 
-        <div class="alert alert-danger">
+        <div class="alert alert-danger" role="alert">
 
             <strong>Please check the form</strong>
 
@@ -127,8 +127,8 @@
                     <label for="password">Password</label>
 
                     <input type="password" name="password" id="password"
-                        placeholder="Leave blank to keep the current password" minlength="8" autocomplete="new-password"
-                        class="@error('password') input-error @enderror">
+                        placeholder="Leave blank to keep the current password unless promoting to admin" maxlength="72"
+                        autocomplete="new-password" class="@error('password') input-error @enderror">
 
                     <small class="field-help">
                         Leave blank if you do not want to change the password.
@@ -146,7 +146,7 @@
 
                     <label for="password_confirmation">Confirm New Password</label>
 
-                    <input type="password" name="password_confirmation" id="password_confirmation" minlength="8"
+                    <input type="password" name="password_confirmation" id="password_confirmation" maxlength="72"
                         autocomplete="new-password">
 
                 </div>

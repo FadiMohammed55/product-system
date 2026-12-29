@@ -12,11 +12,17 @@ use RuntimeException;
 
 class AdminOrderController extends Controller
 {
+    private const MAX_PRODUCT_STOCK = 4_294_967_295;
+
     public function index()
     {
         $orders = Order::with('user')
             ->latest()
             ->paginate(10);
+
+        if ($orders->isEmpty() && $orders->total() > 0) {
+            return redirect()->to($orders->url($orders->lastPage()));
+        }
 
         return view('admin.orders.index', compact('orders'));
     }
@@ -82,7 +88,22 @@ class AdminOrderController extends Controller
                 $previousStatus !== 'cancelled' &&
                 $newStatus === 'cancelled'
             ) {
-                $items = $lockedOrder->items()->get();
+                $items = $lockedOrder->items()
+                    ->orderBy('id')
+                    ->get();
+
+                // Lock all affected products in a consistent order to reduce deadlocks.
+                $productIds = $items->pluck('product_id')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values();
+
+                $products = Product::whereIn('id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
                 foreach ($items as $item) {
 
@@ -91,11 +112,15 @@ class AdminOrderController extends Controller
                         continue;
                     }
 
-                    $product = Product::whereKey($item->product_id)
-                        ->lockForUpdate()
-                        ->first();
+                    $product = $products->get($item->product_id);
 
                     if ($product) {
+                        if ($product->stock > self::MAX_PRODUCT_STOCK - $item->quantity) {
+                            throw ValidationException::withMessages([
+                                'status' => 'Cannot cancel this order because restoring stock would exceed the product stock limit.',
+                            ]);
+                        }
+
                         $product->increment('stock', $item->quantity);
                     }
                 }

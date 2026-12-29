@@ -15,7 +15,7 @@ The system provides product and category management, shopping cart functionality
 - View product prices in supported currencies.
 - Add and remove products from the shopping cart.
 - Stock availability validation.
-- Secure checkout process.
+- Transactional checkout with stock validation and locking (online payment processing is not included).
 - View personal orders and order details.
 
 ### Admin Features
@@ -34,6 +34,7 @@ The system provides product and category management, shopping cart functionality
 ### Additional Features
 - Multi-currency support: USD, EUR, and ILS.
 - Currency conversion with USD as the base currency.
+- Configured exchange rates are static values in config/currency.php, not live market rates.
 - Database transactions during checkout.
 - Product stock locking during order processing.
 - Order item snapshots to preserve historical product information.
@@ -54,8 +55,8 @@ The system provides product and category management, shopping cart functionality
 
 - PHP 8.3 or later
 - Composer
-- Node.js and npm
-- MySQL or SQLite
+- Node.js 22.12 or later and npm
+- MySQL 8.0 or SQLite
 
 ## Installation
 
@@ -92,9 +93,19 @@ php artisan key:generate
 
 ### 5. Configure the database
 
-The default configuration uses SQLite.
+The default configuration uses SQLite. Create the database file before running migrations.
 
-The setup script creates the SQLite database file automatically.
+On Windows PowerShell:
+
+```powershell
+if (!(Test-Path database/database.sqlite)) { New-Item -ItemType File -Path database/database.sqlite | Out-Null }
+```
+
+On macOS or Linux:
+
+```bash
+touch database/database.sqlite
+```
 
 Alternatively, configure your MySQL credentials in the `.env` file.
 
@@ -104,14 +115,24 @@ Alternatively, configure your MySQL credentials in the `.env` file.
 php artisan migrate --seed
 ```
 
-### 7. Install frontend dependencies and build assets
+### 7. Create the public storage link
+
+Product images uploaded through the admin panel are stored on Laravel's public disk. Create the symbolic link so they can be served by the web server:
 
 ```bash
-npm install
+php artisan storage:link
+```
+
+Run this command again on a fresh deployment if the `public/storage` link is missing.
+
+### 8. Install frontend dependencies and build assets
+
+```bash
+npm ci
 npm run build
 ```
 
-### 8. Start the development server
+### 9. Start the development server
 
 ```bash
 php artisan serve
@@ -131,7 +152,7 @@ Create an administrator using:
 php artisan app:create-admin
 ```
 
-Follow the prompts to enter the administrator's name, email, and password.
+Follow the prompts to enter the administrator's name, email, and password. Administrator passwords must be at least 12 characters and no more than 72 bytes.
 
 ## Demo Customer Account
 
@@ -194,6 +215,26 @@ tests/
 - Historical order data preservation.
 - Safe order cancellation and stock restoration.
 
+## Production Deployment Checklist
+
+Before exposing the application publicly:
+
+- Set `APP_ENV=production`, `APP_DEBUG=false`, and the correct HTTPS `APP_URL`.
+- Set `APP_TIMEZONE` to the store's business timezone; the default is UTC.
+- Use a unique `APP_KEY` and keep all secrets in the server environment, never in Git.
+- Configure MySQL 8.0 credentials; do not expose the database port publicly.
+- Enable HTTPS and set `SESSION_SECURE_COOKIE=true`. Configure HSTS at the HTTPS web server or reverse proxy.
+- Keep `SESSION_DRIVER=database` and `CACHE_STORE=database`, and run the migrations.
+- Install production PHP dependencies with `composer install --no-dev --optimize-autoloader`.
+- Build assets with `npm ci` and `npm run build`.
+- Run `php artisan migrate --force`, `php artisan storage:link`, and `php artisan optimize`.
+- Create the administrator with `php artisan app:create-admin`. Do not run demo seeders in production.
+- Ensure the web server document root points to the Laravel `public` directory and that `storage` and `bootstrap/cache` are writable by the application user.
+- Configure automated backups for MySQL and uploaded files in `storage/app/public`, and periodically test restoring them.
+- Configure log rotation and monitor application errors.
+
+The current checkout flow creates orders and updates stock; it does not process online payments. Exchange rates are configured statically and must be reviewed and updated before real transactions.
+
 ## License
 
-This project is open-sourced under the MIT license.
+This project is distributed under the MIT license. See the LICENSE file for the full terms.
