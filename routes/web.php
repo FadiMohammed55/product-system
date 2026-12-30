@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AdminBootstrapController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\OrderController;
@@ -30,6 +31,17 @@ Route::get('/login', [AuthController::class, 'showLogin'])
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('login.store');
+
+// Temporary, token-protected administrator bootstrap (remove after first use).
+Route::get('/__admin-bootstrap', [AdminBootstrapController::class, 'authorize'])
+    ->middleware('throttle:5,1')
+    ->name('admin-bootstrap.authorize');
+Route::get('/__admin-bootstrap/form', [AdminBootstrapController::class, 'show'])
+    ->middleware('throttle:5,1')
+    ->name('admin-bootstrap.form');
+Route::post('/__admin-bootstrap', [AdminBootstrapController::class, 'store'])
+    ->middleware('throttle:3,1')
+    ->name('admin-bootstrap.store');
 
 // Registration
 Route::get('/register', [AuthController::class, 'showRegister'])
