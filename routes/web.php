@@ -1,18 +1,18 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use Illuminate\\Support\\Facades\\Route;
 
-use App\Http\Controllers\Admin\AdminController;
-use App\Http\Controllers\Admin\AdminCategoryController;
-use App\Http\Controllers\Admin\AdminProductController;
-use App\Http\Controllers\Admin\AdminOrderController;
-use App\Http\Controllers\Admin\AdminUserController;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\AdminBootstrapController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\CheckoutController;
+use App\\Http\\Controllers\\Admin\\AdminController;
+use App\\Http\\Controllers\\Admin\\AdminCategoryController;
+use App\\Http\\Controllers\\Admin\\AdminProductController;
+use App\\Http\\Controllers\\Admin\\AdminOrderController;
+use App\\Http\\Controllers\\Admin\\AdminUserController;
+use App\\Http\\Controllers\\AuthController;
+use App\\Http\\Controllers\\AdminBootstrapController;
+use App\\Http\\Controllers\\ProductController;
+use App\\Http\\Controllers\\CartController;
+use App\\Http\\Controllers\\OrderController;
+use App\\Http\\Controllers\\CheckoutController;
 
 /*====================
     Public Routes
@@ -42,6 +42,17 @@ Route::get('/__admin-bootstrap/form', [AdminBootstrapController::class, 'show'])
 Route::post('/__admin-bootstrap', [AdminBootstrapController::class, 'store'])
     ->middleware('throttle:3,1')
     ->name('admin-bootstrap.store');
+
+// Temporary, token-protected password recovery for the first administrator.
+Route::get('/__admin-password-reset', [AdminBootstrapController::class, 'authorizePasswordReset'])
+    ->middleware('throttle:5,1')
+    ->name('admin-password-reset.authorize');
+Route::get('/__admin-password-reset/form', [AdminBootstrapController::class, 'showPasswordReset'])
+    ->middleware('throttle:5,1')
+    ->name('admin-password-reset.form');
+Route::post('/__admin-password-reset', [AdminBootstrapController::class, 'updatePassword'])
+    ->middleware('throttle:3,1')
+    ->name('admin-password-reset.store');
 
 // Registration
 Route::get('/register', [AuthController::class, 'showRegister'])
