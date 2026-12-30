@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\User;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Hash;
-use Illuminate\\View\\View;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
 
 class AdminBootstrapController extends Controller
 {
@@ -30,14 +30,12 @@ class AdminBootstrapController extends Controller
     public function show(Request $request): View
     {
         $this->ensureAuthorized($request);
-
         return view('auth.admin-bootstrap');
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->ensureAuthorized($request);
-
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
@@ -52,11 +50,7 @@ class AdminBootstrapController extends Controller
         ]);
 
         $request->session()->forget('admin_bootstrap_authorized');
-
-        return redirect('/login')->with(
-            'status',
-            'تم إنشاء حساب المسؤول بنجاح. يمكنك تسجيل الدخول الآن.'
-        );
+        return redirect('/login')->with('status', 'تم إنشاء حساب المسؤول بنجاح. يمكنك تسجيل الدخول الآن.');
     }
 
     public function authorizePasswordReset(Request $request): RedirectResponse
@@ -72,21 +66,18 @@ class AdminBootstrapController extends Controller
         );
 
         $request->session()->put('admin_password_reset_authorized', true);
-
         return redirect()->route('admin-password-reset.form');
     }
 
     public function showPasswordReset(Request $request): View
     {
         $this->ensurePasswordResetAuthorized($request);
-
         return view('auth.admin-password-reset');
     }
 
     public function updatePassword(Request $request): RedirectResponse
     {
         $this->ensurePasswordResetAuthorized($request);
-
         $validated = $request->validate([
             'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
         ]);
@@ -96,11 +87,7 @@ class AdminBootstrapController extends Controller
         $admin->save();
 
         $request->session()->forget('admin_password_reset_authorized');
-
-        return redirect('/login')->with(
-            'success',
-            'تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.'
-        );
+        return redirect('/login')->with('success', 'تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.');
     }
 
     private function ensureAuthorized(Request $request): void
